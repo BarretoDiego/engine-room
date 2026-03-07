@@ -1,10 +1,57 @@
 # Container runtime state and persistent service volumes.
-/data/
-/backups/
+# Keep .gitkeep placeholders so expected directories survive a fresh clone.
+/data/*
+!/data/comfyui/
+!/data/n8n/
+!/data/openclaw/
+!/data/pgadmin/
+!/data/redisinsight-runtime/
+!/data/tailscale/
+
+/data/comfyui/*
+!/data/comfyui/custom_nodes/
+!/data/comfyui/models/
+!/data/comfyui/temp/
+
+/data/comfyui/custom_nodes/*
+!/data/comfyui/custom_nodes/.gitkeep
+
+/data/comfyui/models/*
+!/data/comfyui/models/.gitkeep
+
+/data/comfyui/temp/*
+!/data/comfyui/temp/.gitkeep
+
+/data/n8n/*
+!/data/n8n/storage/
+
+/data/n8n/storage/*
+!/data/n8n/storage/.gitkeep
+
+/data/openclaw/*
+!/data/openclaw/.gitkeep
+
+/data/pgadmin/*
+!/data/pgadmin/.gitkeep
+
+/data/redisinsight-runtime/*
+!/data/redisinsight-runtime/plugins/
+
+/data/redisinsight-runtime/plugins/*
+!/data/redisinsight-runtime/plugins/.gitkeep
+
+/data/tailscale/*
+!/data/tailscale/.gitkeep
+
+/backups/*
+!/backups/.gitkeep
 
 # Generated media inputs/outputs.
-/share/media/comfy-input/
-/share/media/comfy-output/
+# Keep .gitkeep placeholders for empty input/output directories.
+/share/media/comfy-input/*
+!/share/media/comfy-input/.gitkeep
+/share/media/comfy-output/*
+!/share/media/comfy-output/.gitkeep
 
 # Local OS/editor noise.
 .DS_Store
