@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LocalStack Console</title>
+    <link rel="stylesheet" href="{{ url_for('admin.static', filename='styles.css') }}" />
+  </head>
+  <body>
+    <script>
+      window.LOCALSTACK_ADMIN = {
+        basePath: {{ base_path|tojson }},
+        localstackPublicUrl: {{ localstack_public_url|tojson }},
+        swaggerUrl: {{ swagger_url|tojson }}
+      };
+    </script>
+
+    <main class="page-shell">
+      <section class="hero">
+        <div>
+          <p class="eyebrow">AWS Emulator</p>
+          <h1>LocalStack Console</h1>
+          <p class="lede">Uma interface unica para acompanhar saude, listar recursos e criar ou remover os objetos mais comuns do teu ambiente local.</p>
+        </div>
+        <div class="hero-actions">
+          <a class="secondary-button" href="{{ swagger_url }}" target="_blank" rel="noreferrer">Swagger</a>
+          <a class="secondary-button" href="{{ localstack_public_url }}" target="_blank" rel="noreferrer">API</a>
+          <button id="refresh-dashboard" class="primary-button" type="button">Atualizar</button>
+          <form method="post" action="{{ url_for('admin.logout') }}">
+            <button class="ghost-button" type="submit">Sair</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="summary-grid">
+        <article class="summary-card">
+          <span class="label">Endpoint</span>
+          <strong id="meta-endpoint">-</strong>
+          <small id="meta-internal-endpoint">-</small>
+        </article>
+        <article class="summary-card">
+          <span class="label">Versao</span>
+          <strong id="meta-version">-</strong>
+          <small id="meta-edition">-</small>
+        </article>
+        <article class="summary-card">
+          <span class="label">Regiao</span>
+          <strong id="meta-region">-</strong>
+          <small id="meta-services-count">-</small>
+        </article>
+        <article class="summary-card">
+          <span class="label">Identity</span>
+          <strong id="meta-account">-</strong>
+          <small id="meta-arn">-</small>
+        </article>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Saude</p>
+            <h2>Servicos habilitados</h2>
+          </div>
+          <p id="health-message" class="panel-meta">-</p>
+        </div>
+        <div id="services-badges" class="badge-row"></div>
+      </section>
+
+      <section class="dashboard-grid">
+        <article class="panel resource-panel" data-section="s3">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Storage</p>
+              <h2>S3 Buckets</h2>
+            </div>
+            <span class="panel-count" id="count-s3">0</span>
+          </div>
+          <form class="stack-form inline-form" data-create="s3">
+            <input type="text" name="name" placeholder="novo-bucket" required />
+            <button class="primary-button" type="submit">Criar</button>
+          </form>
+          <div class="panel-body" id="list-s3"></div>
+        </article>
+
+        <article class="panel resource-panel" data-section="sqs">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Queues</p>
+              <h2>SQS</h2>
+            </div>
+            <span class="panel-count" id="count-sqs">0</span>
+          </div>
+          <form class="stack-form inline-form" data-create="sqs">
+            <input type="text" name="name" placeholder="orders-queue" required />
+            <button class="primary-button" type="submit">Criar</button>
+          </form>
+          <div class="panel-body" id="list-sqs"></div>
+        </article>
+
+        <article class="panel resource-panel" data-section="sns">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Pub/Sub</p>
+              <h2>SNS</h2>
+            </div>
+            <span class="panel-count" id="count-sns">0</span>
+          </div>
+          <form class="stack-form inline-form" data-create="sns">
+            <input type="text" name="name" placeholder="notifications-topic" required />
+            <button class="primary-button" type="submit">Criar</button>
+          </form>
+          <div class="panel-body" id="list-sns"></div>
+        </article>
+
+        <article class="panel resource-panel" data-section="dynamodb">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">NoSQL</p>
+              <h2>DynamoDB</h2>
+            </div>
+            <span class="panel-count" id="count-dynamodb">0</span>
+          </div>
+          <form class="stack-form grid-form" data-create="dynamodb">
+            <input type="text" name="name" placeholder="users-table" required />
+            <input type="text" name="partition_key" placeholder="id" value="id" required />
+            <select name="partition_type">
+              <option value="S">String</option>
+              <option value="N">Number</option>
+              <option value="B">Binary</option>
+            </select>
+            <button class="primary-button" type="submit">Criar</button>
+          </form>
+          <div class="panel-body" id="list-dynamodb"></div>
+        </article>
+      </section>
+
+      <section class="dashboard-grid lower-grid">
+        <article class="panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Functions</p>
+              <h2>Lambda</h2>
+            </div>
+            <span class="panel-count" id="count-lambda">0</span>
+          </div>
+          <div class="panel-body" id="list-lambda"></div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Identity</p>
+              <h2>IAM</h2>
+            </div>
+            <span class="panel-count" id="count-iam">0</span>
+          </div>
+          <div class="split-column">
+            <div>
+              <h3>Roles</h3>
+              <div class="panel-body compact-list" id="list-iam-roles"></div>
+            </div>
+            <div>
+              <h3>Users</h3>
+              <div class="panel-body compact-list" id="list-iam-users"></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Gateway</p>
+              <h2>API Gateway</h2>
+            </div>
+            <span class="panel-count" id="count-apigateway">0</span>
+          </div>
+          <div class="panel-body" id="list-apigateway"></div>
+        </article>
+      </section>
+
+      <section id="feedback" class="flash" hidden></section>
+    </main>
+
+    <script src="{{ url_for('admin.static', filename='app.js') }}" defer></script>
+  </body>
+</html>

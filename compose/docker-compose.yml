@@ -94,6 +94,27 @@ services:
       - "127.0.0.1:4566:4566"
     networks: [homelab]
 
+  localstack-admin:
+    build:
+      context: /srv/homelab/apps/localstack-admin
+    container_name: localstack-admin
+    restart: unless-stopped
+    depends_on:
+      - localstack
+    env_file:
+      - /srv/homelab/env/.env
+    environment:
+      LOCALSTACK_ENDPOINT: http://localstack:4566
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/_admin/healthz').read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    ports:
+      - "127.0.0.1:4567:8080"
+    networks: [homelab]
+
   minio:
     image: quay.io/minio/minio:latest
     container_name: minio
@@ -146,7 +167,8 @@ services:
     image: ghcr.io/openclaw/openclaw:latest
     container_name: openclaw
     restart: unless-stopped
-    profiles: ["local-only"]
+    env_file:
+      - /srv/homelab/env/.env.openclaw
     environment:
       HOME: /home/node
       NODE_ENV: production
@@ -156,15 +178,41 @@ services:
       - node
       - dist/index.js
       - gateway
-      - --bind
-      - lan
-      - --port
-      - "18789"
-      - --allow-unconfigured
     volumes:
       - /srv/homelab/data/openclaw:/home/node/.openclaw
     ports:
       - "127.0.0.1:18789:18789"
+    networks: [homelab]
+
+  host-terminal:
+    build:
+      context: /srv/homelab/apps/host-terminal
+    image: homelab/host-terminal:20260307
+    container_name: host-terminal
+    restart: unless-stopped
+    command:
+      - --ssh-host
+      - host.docker.internal
+      - --ssh-port
+      - "22"
+      - --host
+      - 0.0.0.0
+      - --port
+      - "3000"
+      - --base
+      - /
+      - --title
+      - Homelab Terminal
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3000/', (res) => process.exit(res.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:3009:3000"
     networks: [homelab]
 
   portainer:
@@ -193,6 +241,9 @@ services:
       - redisinsight
       - n8n
       - localstack
+      - localstack-admin
+      - openclaw
+      - host-terminal
     volumes:
       - /srv/homelab/cloudflared:/etc/cloudflared
     extra_hosts:
