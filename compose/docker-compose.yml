@@ -1,0 +1,203 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: postgres
+    restart: unless-stopped
+    env_file:
+      - /srv/homelab/env/.env
+    volumes:
+      - /srv/homelab/data/postgres:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    networks: [homelab]
+
+  mysql:
+    image: mysql:8.0
+    container_name: mysql
+    restart: unless-stopped
+    env_file:
+      - /srv/homelab/env/.env
+    command: --default-authentication-plugin=mysql_native_password
+    volumes:
+      - /srv/homelab/data/mysql:/var/lib/mysql
+      - /srv/homelab/init/mysql:/docker-entrypoint-initdb.d
+    ports:
+      - "127.0.0.1:3306:3306"
+    networks: [homelab]
+
+  mongo:
+    image: mongo:8
+    container_name: mongo
+    restart: unless-stopped
+    env_file:
+      - /srv/homelab/env/.env
+    volumes:
+      - /srv/homelab/data/mongo:/data/db
+      - /srv/homelab/init/mongo:/docker-entrypoint-initdb.d
+    ports:
+      - "127.0.0.1:27017:27017"
+    networks: [homelab]
+
+  mongo-express:
+    image: mongo-express:latest
+    container_name: mongo-express
+    restart: unless-stopped
+    depends_on:
+      - mongo
+    env_file:
+      - /srv/homelab/env/.env
+    ports:
+      - "127.0.0.1:8081:8081"
+    networks: [homelab]
+
+  redis:
+    image: redis:7
+    container_name: redis
+    restart: unless-stopped
+    env_file:
+      - /srv/homelab/env/.env
+    command: >
+      sh -c 'exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"'
+    volumes:
+      - /srv/homelab/data/redis:/data
+    ports:
+      - "127.0.0.1:6379:6379"
+    networks: [homelab]
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: rabbitmq
+    restart: unless-stopped
+    env_file:
+      - /srv/homelab/env/.env
+    volumes:
+      - /srv/homelab/data/rabbitmq:/var/lib/rabbitmq
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    networks: [homelab]
+
+  localstack:
+    image: localstack/localstack:latest
+    container_name: localstack
+    restart: unless-stopped
+    env_file:
+      - /srv/homelab/env/.env
+    environment:
+      SERVICES: s3,sqs,sns,lambda,dynamodb,apigateway,cloudwatch,sts,iam
+      DEBUG: 0
+      PERSISTENCE: 1
+    volumes:
+      - /srv/homelab/data/localstack:/var/lib/localstack
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      - "127.0.0.1:4566:4566"
+    networks: [homelab]
+
+  minio:
+    image: quay.io/minio/minio:latest
+    container_name: minio
+    restart: unless-stopped
+    env_file:
+      - /srv/homelab/env/.env
+    command: server /data --console-address ":9001"
+    volumes:
+      - /srv/homelab/data/minio:/data
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    networks: [homelab]
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: pgadmin
+    restart: unless-stopped
+    env_file:
+      - /srv/homelab/env/.env
+    volumes:
+      - /srv/homelab/data/pgadmin-runtime:/var/lib/pgadmin
+    ports:
+      - "127.0.0.1:8080:80"
+    networks: [homelab]
+
+  redisinsight:
+    image: redis/redisinsight:latest
+    container_name: redisinsight
+    restart: unless-stopped
+    volumes:
+      - /srv/homelab/data/redisinsight-runtime:/data
+    ports:
+      - "127.0.0.1:5540:5540"
+    networks: [homelab]
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:stable
+    container_name: n8n
+    restart: unless-stopped
+    env_file:
+      - /srv/homelab/env/.env
+    volumes:
+      - /srv/homelab/data/n8n:/home/node/.n8n
+    ports:
+      - "127.0.0.1:5678:5678"
+    networks: [homelab]
+
+  openclaw:
+    image: ghcr.io/openclaw/openclaw:latest
+    container_name: openclaw
+    restart: unless-stopped
+    profiles: ["local-only"]
+    environment:
+      HOME: /home/node
+      NODE_ENV: production
+      TERM: xterm-256color
+      XDG_CONFIG_HOME: /home/node/.openclaw
+    command:
+      - node
+      - dist/index.js
+      - gateway
+      - --bind
+      - lan
+      - --port
+      - "18789"
+      - --allow-unconfigured
+    volumes:
+      - /srv/homelab/data/openclaw:/home/node/.openclaw
+    ports:
+      - "127.0.0.1:18789:18789"
+    networks: [homelab]
+
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: portainer
+    restart: unless-stopped
+    command: -H unix:///var/run/docker.sock
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /srv/homelab/data/portainer:/data
+    ports:
+      - "127.0.0.1:9443:9443"
+    networks: [homelab]
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    restart: unless-stopped
+    command: tunnel --config /etc/cloudflared/config.yml run
+    depends_on:
+      - portainer
+      - pgadmin
+      - mongo-express
+      - minio
+      - rabbitmq
+      - redisinsight
+      - n8n
+      - localstack
+    volumes:
+      - /srv/homelab/cloudflared:/etc/cloudflared
+    networks: [homelab]
+
+networks:
+  homelab:
+    name: homelab
+    driver: bridge

@@ -1,0 +1,208 @@
+services:
+  filebrowser:
+    image: filebrowser/filebrowser:latest
+    container_name: filebrowser
+    restart: unless-stopped
+    profiles: ["share"]
+    env_file:
+      - /srv/homelab/env/.env.addons
+    volumes:
+      - /srv/homelab/share:/srv/share
+      - /srv/homelab/data/filebrowser:/database
+    ports:
+      - "127.0.0.1:8082:8080"
+    networks: [homelab]
+
+  hedgedoc-db:
+    image: postgres:16
+    container_name: hedgedoc-db
+    restart: unless-stopped
+    profiles: ["share"]
+    env_file:
+      - /srv/homelab/env/.env.addons
+    volumes:
+      - /srv/homelab/data/hedgedoc-db:/var/lib/postgresql/data
+    networks: [homelab]
+
+  hedgedoc:
+    image: quay.io/hedgedoc/hedgedoc:latest
+    container_name: hedgedoc
+    restart: unless-stopped
+    profiles: ["share"]
+    depends_on:
+      - hedgedoc-db
+    env_file:
+      - /srv/homelab/env/.env.addons
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks: [homelab]
+
+  adminer:
+    image: adminer:latest
+    container_name: adminer
+    restart: unless-stopped
+    profiles: ["db"]
+    env_file:
+      - /srv/homelab/env/.env.addons
+    ports:
+      - "127.0.0.1:8083:8080"
+    networks: [homelab]
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: qdrant
+    restart: unless-stopped
+    profiles: ["db", "ai"]
+    volumes:
+      - /srv/homelab/data/qdrant:/qdrant/storage
+    ports:
+      - "127.0.0.1:6333:6333"
+      - "127.0.0.1:6334:6334"
+    networks: [homelab]
+
+  node-exporter:
+    image: quay.io/prometheus/node-exporter:latest
+    container_name: node-exporter
+    restart: unless-stopped
+    profiles: ["monitoring"]
+    command:
+      - --path.rootfs=/host
+    pid: host
+    volumes:
+      - /:/host:ro,rslave
+    ports:
+      - "127.0.0.1:9100:9100"
+    networks: [homelab]
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    container_name: cadvisor
+    restart: unless-stopped
+    profiles: ["monitoring"]
+    privileged: true
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:rw
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /dev/disk:/dev/disk:ro
+    ports:
+      - "127.0.0.1:9080:8080"
+    networks: [homelab]
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    restart: unless-stopped
+    profiles: ["monitoring"]
+    volumes:
+      - /srv/homelab/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - /srv/homelab/data/prometheus:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    networks: [homelab]
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    restart: unless-stopped
+    profiles: ["monitoring"]
+    env_file:
+      - /srv/homelab/env/.env.addons
+    volumes:
+      - /srv/homelab/data/grafana:/var/lib/grafana
+      - /srv/homelab/monitoring/grafana/provisioning:/etc/grafana/provisioning
+    ports:
+      - "127.0.0.1:3001:3000"
+    networks: [homelab]
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    restart: unless-stopped
+    profiles: ["ai"]
+    env_file:
+      - /srv/homelab/env/.env.addons
+    volumes:
+      - /srv/homelab/data/ollama:/root/.ollama
+    ports:
+      - "127.0.0.1:11434:11434"
+    networks: [homelab]
+
+  openai-edge-tts:
+    image: travisvn/openai-edge-tts:latest
+    container_name: openai-edge-tts
+    restart: unless-stopped
+    profiles: ["ai"]
+    ports:
+      - "127.0.0.1:5050:5050"
+    networks: [homelab]
+
+  whisper-asr:
+    image: onerahmet/openai-whisper-asr-webservice:latest
+    container_name: whisper-asr
+    restart: unless-stopped
+    profiles: ["ai"]
+    env_file:
+      - /srv/homelab/env/.env.addons
+    volumes:
+      - /srv/homelab/data/whisper-cache:/root/.cache
+    ports:
+      - "127.0.0.1:9002:9000"
+    networks: [homelab]
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main-slim
+    container_name: open-webui
+    restart: unless-stopped
+    profiles: ["ai"]
+    depends_on:
+      - ollama
+      - openai-edge-tts
+    env_file:
+      - /srv/homelab/env/.env.addons
+    volumes:
+      - /srv/homelab/data/open-webui:/app/backend/data
+    ports:
+      - "127.0.0.1:3002:8080"
+    networks: [homelab]
+
+  comfyui:
+    image: theclouditect/comfyui:latest
+    container_name: comfyui
+    restart: unless-stopped
+    profiles: ["ai"]
+    gpus: all
+    volumes:
+      - /srv/homelab/data/comfyui/models:/app/models
+      - /srv/homelab/data/comfyui/custom_nodes:/app/custom_nodes
+      - /srv/homelab/data/comfyui/temp:/app/temp
+      - /srv/homelab/share/media/comfy-input:/app/input
+      - /srv/homelab/share/media/comfy-output:/app/output
+    ports:
+      - "127.0.0.1:8188:8188"
+    networks: [homelab]
+
+  tailscale:
+    image: tailscale/tailscale:latest
+    container_name: tailscale
+    restart: unless-stopped
+    profiles: ["tailnet"]
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    env_file:
+      - /srv/homelab/env/.env.addons
+    environment:
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: false
+    volumes:
+      - /srv/homelab/data/tailscale:/var/lib/tailscale
+
+networks:
+  homelab:
+    external: true
+    name: homelab

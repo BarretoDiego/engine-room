@@ -1,0 +1,18 @@
+# Container runtime state and persistent service volumes.
+/data/
+/backups/
+
+# Generated media inputs/outputs.
+/share/media/comfy-input/
+/share/media/comfy-output/
+
+# Local OS/editor noise.
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
+*.pid
+*.sock
+*.swp
+*~
