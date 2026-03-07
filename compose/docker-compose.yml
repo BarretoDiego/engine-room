@@ -194,6 +194,31 @@ services:
       - "127.0.0.1:3009:3000"
     networks: [homelab]
 
+  guacd:
+    image: guacamole/guacd:latest
+    container_name: guacd
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks: [homelab]
+
+  guacamole:
+    image: guacamole/guacamole:latest
+    container_name: guacamole
+    restart: unless-stopped
+    depends_on:
+      - postgres
+      - guacd
+    env_file:
+      - /srv/homelab/env/.env.guacamole
+    environment:
+      GUACD_HOSTNAME: guacd
+      GUACD_PORT: 4822
+      WEBAPP_CONTEXT: ROOT
+    ports:
+      - "127.0.0.1:3011:8080"
+    networks: [homelab]
+
   homelab-dashboard:
     image: nginx:alpine
     container_name: homelab-dashboard
@@ -239,6 +264,7 @@ services:
       - localstack
       - localstack-admin
       - host-terminal
+      - guacamole
       - homelab-dashboard
     volumes:
       - /srv/homelab/cloudflared:/etc/cloudflared

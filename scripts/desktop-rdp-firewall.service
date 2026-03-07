@@ -1,0 +1,14 @@
+[Unit]
+Description=Restrict host RDP port 3389 to loopback and Docker bridges
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/desktop-rdp-firewall start
+ExecReload=/usr/local/sbin/desktop-rdp-firewall restart
+ExecStop=/usr/local/sbin/desktop-rdp-firewall stop
+
+[Install]
+WantedBy=multi-user.target

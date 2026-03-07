@@ -6,104 +6,137 @@
     <title>Homelab Dashboard</title>
     <meta
       name="description"
-      content="Dashboard operacional do homelab com atalhos para dominios publicados e guias rapidos para servicos sem UI."
+      content="Dashboard operacional com cobertura completa do inventario do homelab, atalhos para dominios publicados e guias de uso para servicos sem UI."
     >
+    <script>
+      (function () {
+        var key = "homelab-dashboard-theme";
+        var stored = localStorage.getItem(key) || "auto";
+        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var resolved = stored === "auto" ? (prefersDark ? "dark" : "light") : stored;
+        document.documentElement.dataset.themePreference = stored;
+        document.documentElement.dataset.theme = resolved;
+      })();
+    </script>
     <link rel="stylesheet" href="/styles.css">
     <script defer src="/app.js"></script>
   </head>
   <body>
     <div class="page-shell">
-      <header class="hero">
-        <div class="hero-copy">
-          <p class="eyebrow">diegobarreto.dev / homelab</p>
-          <h1>Dashboard operacional</h1>
-          <p class="lede">
-            Um ponto unico para abrir os dominios publicados, localizar portas locais e consultar
-            guias rapidos dos servicos que nao tem interface web propria.
-          </p>
+      <header class="topbar surface" id="top">
+        <div class="topbar-main">
+          <div class="topbar-copy">
+            <p class="eyebrow">Homelab dashboard / snapshot 2026-03-07</p>
+            <h1>Access panel</h1>
+            <p class="topbar-text">
+              Tudo que esta no inventario, com o caminho certo de acesso: publicado, host local,
+              cli/api ou interno.
+            </p>
+          </div>
+
+          <div class="topbar-actions">
+            <a class="hero-link primary" href="https://desktop.homelab.example.com" target="_blank" rel="noreferrer">Desktop</a>
+            <a class="hero-link primary" href="https://terminal.homelab.example.com" target="_blank" rel="noreferrer">Terminal</a>
+            <a class="hero-link" href="https://cockpit.homelab.example.com" target="_blank" rel="noreferrer">Cockpit</a>
+            <a class="hero-link" href="https://docs.homelab.example.com" target="_blank" rel="noreferrer">Docs</a>
+          </div>
         </div>
 
-        <aside class="hero-panel">
-          <p class="panel-label">Regra de seguranca</p>
-          <p class="panel-text">
-            Credenciais, tokens e senhas continuam no inventario interno. Este painel publica rotas,
-            fluxo de uso e observacoes operacionais, sem repetir segredos.
-          </p>
-          <div class="hero-actions">
-            <a class="hero-link" href="https://terminal.homelab.example.com" target="_blank" rel="noreferrer">Abrir terminal</a>
-            <a class="hero-link secondary" href="https://docs.homelab.example.com" target="_blank" rel="noreferrer">Abrir docs</a>
+        <div class="topbar-side">
+          <div class="topbar-note">
+            <strong>127.0.0.1 aqui significa uso no host.</strong>
+            <span>Abra pelo Terminal web, SSH ou browser rodando no proprio servidor.</span>
           </div>
-        </aside>
+
+          <div class="topbar-note warning-block">
+            <strong>Segredos ficam fora da pagina.</strong>
+            <span>Use <code>/srv/homelab/HOMELAB_ACCESS.md</code> para credenciais, tokens e senhas.</span>
+          </div>
+
+          <div class="panel-block">
+            <p class="eyebrow">Theme</p>
+            <div class="theme-toggle" role="tablist" aria-label="Tema do dashboard">
+              <button class="theme-button" data-theme-choice="auto" type="button">Auto</button>
+              <button class="theme-button" data-theme-choice="light" type="button">Claro</button>
+              <button class="theme-button" data-theme-choice="dark" type="button">Escuro</button>
+            </div>
+          </div>
+        </div>
       </header>
 
-      <section class="stats-strip" aria-label="Resumo do ambiente">
-        <article class="stat-card">
-          <span class="stat-label">Dominios publicados</span>
+      <section class="stats-grid" aria-label="Resumo do inventario">
+        <article class="stat-card surface">
+          <span class="stat-label">Cobertura</span>
+          <strong class="stat-value" id="coverage-count">0/0</strong>
+        </article>
+        <article class="stat-card surface">
+          <span class="stat-label">Publicados</span>
           <strong class="stat-value" id="public-count">0</strong>
         </article>
-        <article class="stat-card">
-          <span class="stat-label">Servicos locais</span>
+        <article class="stat-card surface">
+          <span class="stat-label">Host local</span>
           <strong class="stat-value" id="local-count">0</strong>
         </article>
-        <article class="stat-card">
-          <span class="stat-label">Guias sem UI</span>
+        <article class="stat-card surface">
+          <span class="stat-label">Guias</span>
           <strong class="stat-value" id="guide-count">0</strong>
         </article>
-        <article class="stat-card">
-          <span class="stat-label">Ultima revisao</span>
-          <strong class="stat-value" id="generated-at">-</strong>
+        <article class="stat-card surface">
+          <span class="stat-label">Up</span>
+          <strong class="stat-value" id="up-count">0</strong>
+        </article>
+        <article class="stat-card surface">
+          <span class="stat-label">Nao-up</span>
+          <strong class="stat-value" id="non-up-count">0</strong>
         </article>
       </section>
 
-      <section class="control-bar" aria-label="Filtros">
+      <section class="domain-ribbon surface">
+        <div class="section-head compact">
+          <div>
+            <p class="section-kicker">Published entrypoints</p>
+            <h2>Todos os dominios publicados</h2>
+          </div>
+          <p class="section-copy">
+            Cada chip abre a rota publica correspondente. Endpoints locais continuam visiveis nos
+            cards, mas sao pensados para uso dentro do host, Terminal web ou SSH.
+          </p>
+        </div>
+        <div id="domain-strip-root" class="domain-strip"></div>
+      </section>
+
+      <section class="controls surface" aria-label="Filtros">
         <label class="search-field" for="search">
-          <span>Buscar servico, porta ou tag</span>
-          <input id="search" type="search" placeholder="postgres, cockpit, ia, 5432...">
+          <span>Buscar por servico, hostname, porta, status ou tag</span>
+          <input id="search" type="search" placeholder="prometheus, ssh, 6333, off, docs...">
         </label>
 
-        <div class="view-switch" role="tablist" aria-label="Escopo">
-          <button class="view-button is-active" data-view="all" type="button">Tudo</button>
-          <button class="view-button" data-view="public" type="button">Publico</button>
-          <button class="view-button" data-view="local" type="button">Local</button>
-          <button class="view-button" data-view="noui" type="button">Sem UI</button>
+        <div class="filter-block">
+          <span class="filter-label">Escopo</span>
+          <div class="view-switch" role="tablist" aria-label="Escopo dos servicos">
+            <button class="view-button is-active" data-view="all" type="button">Tudo</button>
+            <button class="view-button" data-view="public" type="button">Publicado</button>
+            <button class="view-button" data-view="local" type="button">Host local</button>
+            <button class="view-button" data-view="api" type="button">CLI/API</button>
+            <button class="view-button" data-view="internal" type="button">Interno/off</button>
+          </div>
         </div>
       </section>
 
-      <section class="notice-grid">
-        <article class="notice-card">
-          <p class="notice-title">Acesso rapido</p>
-          <p class="notice-copy">
-            Para operar o host, prefira <a href="https://cockpit.homelab.example.com" target="_blank" rel="noreferrer">Cockpit</a>
-            para administracao e <a href="https://terminal.homelab.example.com" target="_blank" rel="noreferrer">Terminal</a>
-            para shell direta.
-          </p>
-        </article>
-        <article class="notice-card">
-          <p class="notice-title">Inventario interno</p>
-          <p class="notice-copy">
-            Senhas, tokens, notas de incidentes e detalhes de acesso ficam em
-            <code>/srv/homelab/HOMELAB_ACCESS.md</code>.
-          </p>
-        </article>
-        <article class="notice-card">
-          <p class="notice-title">Docs colaborativos</p>
-          <p class="notice-copy">
-            Use <a href="https://docs.homelab.example.com" target="_blank" rel="noreferrer">HedgeDoc</a>
-            para runbooks mais longos, troubleshooting e material compartilhado.
-          </p>
-        </article>
+      <section class="group-strip surface" aria-label="Navegacao por grupo">
+        <div id="group-nav-root" class="group-nav"></div>
       </section>
 
       <main class="content-grid">
         <section class="surface">
           <div class="section-head">
             <div>
-              <p class="section-kicker">Mapa do ambiente</p>
-              <h2>Servicos</h2>
+              <p class="section-kicker">Service map</p>
+              <h2>Inventario operacional completo</h2>
             </div>
             <p class="section-copy">
-              Cada card mostra o melhor ponto de entrada: dominio publico, porta local ou referencia
-              ao guia rapido quando o servico e orientado a CLI/API.
+              Os cards abaixo cobrem todo o inventario atual. Para cada servico, o dashboard deixa
+              claro se o acesso e publico, local no host, interno de compose ou apenas via guia.
             </p>
           </div>
 
@@ -111,20 +144,37 @@
           <p id="services-empty" class="empty-state" hidden>Nenhum servico bate com o filtro atual.</p>
         </section>
 
-        <aside class="surface side-surface">
-          <div class="section-head compact">
-            <div>
-              <p class="section-kicker">Sem interface web</p>
-              <h2>Guias rapidos</h2>
+        <aside class="sidebar-stack">
+          <section class="surface">
+            <div class="section-head compact">
+              <div>
+                <p class="section-kicker">Quick launch</p>
+                <h2>Atalhos principais</h2>
+              </div>
+              <p class="section-copy">
+                Atalhos para as frentes que mais fazem sentido abrir direto no browser.
+              </p>
             </div>
-            <p class="section-copy">
-              Fluxos minimos para conectar, testar e lembrar os endpoints certos sem expor segredos.
-            </p>
-          </div>
+            <div id="quick-root" class="quick-grid"></div>
+          </section>
 
-          <div id="guides-root" class="guide-list"></div>
+          <section class="surface">
+            <div class="section-head compact">
+              <div>
+                <p class="section-kicker">Guides</p>
+                <h2>Guias rapidos e copy-ready</h2>
+              </div>
+              <p class="section-copy">
+                Todo servico sem UI ou com acesso host-local tem um caminho operacional mais direto aqui.
+              </p>
+            </div>
+
+            <div id="guides-root" class="guide-list"></div>
+          </section>
         </aside>
       </main>
     </div>
+
+    <div id="toast" class="toast" hidden aria-live="polite"></div>
   </body>
 </html>
