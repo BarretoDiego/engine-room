@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Homelab Dashboard</title>
+    <meta
+      name="description"
+      content="Dashboard operacional do homelab com atalhos para dominios publicados e guias rapidos para servicos sem UI."
+    >
+    <link rel="stylesheet" href="/styles.css">
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">diegobarreto.dev / homelab</p>
+          <h1>Dashboard operacional</h1>
+          <p class="lede">
+            Um ponto unico para abrir os dominios publicados, localizar portas locais e consultar
+            guias rapidos dos servicos que nao tem interface web propria.
+          </p>
+        </div>
+
+        <aside class="hero-panel">
+          <p class="panel-label">Regra de seguranca</p>
+          <p class="panel-text">
+            Credenciais, tokens e senhas continuam no inventario interno. Este painel publica rotas,
+            fluxo de uso e observacoes operacionais, sem repetir segredos.
+          </p>
+          <div class="hero-actions">
+            <a class="hero-link" href="https://terminal.homelab.example.com" target="_blank" rel="noreferrer">Abrir terminal</a>
+            <a class="hero-link secondary" href="https://docs.homelab.example.com" target="_blank" rel="noreferrer">Abrir docs</a>
+          </div>
+        </aside>
+      </header>
+
+      <section class="stats-strip" aria-label="Resumo do ambiente">
+        <article class="stat-card">
+          <span class="stat-label">Dominios publicados</span>
+          <strong class="stat-value" id="public-count">0</strong>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Servicos locais</span>
+          <strong class="stat-value" id="local-count">0</strong>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Guias sem UI</span>
+          <strong class="stat-value" id="guide-count">0</strong>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Ultima revisao</span>
+          <strong class="stat-value" id="generated-at">-</strong>
+        </article>
+      </section>
+
+      <section class="control-bar" aria-label="Filtros">
+        <label class="search-field" for="search">
+          <span>Buscar servico, porta ou tag</span>
+          <input id="search" type="search" placeholder="postgres, cockpit, ia, 5432...">
+        </label>
+
+        <div class="view-switch" role="tablist" aria-label="Escopo">
+          <button class="view-button is-active" data-view="all" type="button">Tudo</button>
+          <button class="view-button" data-view="public" type="button">Publico</button>
+          <button class="view-button" data-view="local" type="button">Local</button>
+          <button class="view-button" data-view="noui" type="button">Sem UI</button>
+        </div>
+      </section>
+
+      <section class="notice-grid">
+        <article class="notice-card">
+          <p class="notice-title">Acesso rapido</p>
+          <p class="notice-copy">
+            Para operar o host, prefira <a href="https://cockpit.homelab.example.com" target="_blank" rel="noreferrer">Cockpit</a>
+            para administracao e <a href="https://terminal.homelab.example.com" target="_blank" rel="noreferrer">Terminal</a>
+            para shell direta.
+          </p>
+        </article>
+        <article class="notice-card">
+          <p class="notice-title">Inventario interno</p>
+          <p class="notice-copy">
+            Senhas, tokens, notas de incidentes e detalhes de acesso ficam em
+            <code>/srv/homelab/HOMELAB_ACCESS.md</code>.
+          </p>
+        </article>
+        <article class="notice-card">
+          <p class="notice-title">Docs colaborativos</p>
+          <p class="notice-copy">
+            Use <a href="https://docs.homelab.example.com" target="_blank" rel="noreferrer">HedgeDoc</a>
+            para runbooks mais longos, troubleshooting e material compartilhado.
+          </p>
+        </article>
+      </section>
+
+      <main class="content-grid">
+        <section class="surface">
+          <div class="section-head">
+            <div>
+              <p class="section-kicker">Mapa do ambiente</p>
+              <h2>Servicos</h2>
+            </div>
+            <p class="section-copy">
+              Cada card mostra o melhor ponto de entrada: dominio publico, porta local ou referencia
+              ao guia rapido quando o servico e orientado a CLI/API.
+            </p>
+          </div>
+
+          <div id="services-root" class="service-groups"></div>
+          <p id="services-empty" class="empty-state" hidden>Nenhum servico bate com o filtro atual.</p>
+        </section>
+
+        <aside class="surface side-surface">
+          <div class="section-head compact">
+            <div>
+              <p class="section-kicker">Sem interface web</p>
+              <h2>Guias rapidos</h2>
+            </div>
+            <p class="section-copy">
+              Fluxos minimos para conectar, testar e lembrar os endpoints certos sem expor segredos.
+            </p>
+          </div>
+
+          <div id="guides-root" class="guide-list"></div>
+        </aside>
+      </main>
+    </div>
+  </body>
+</html>
