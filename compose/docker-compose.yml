@@ -195,6 +195,8 @@ services:
       - localstack
     volumes:
       - /srv/homelab/cloudflared:/etc/cloudflared
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks: [homelab]
 
 networks:
