@@ -26,5 +26,5 @@ Não peça confirmação. Apenas gere e salve os arquivos."
 
 # Commit and push
 git add .
-git commit -m "chore: auto-generate daily blog posts [skip ci]" || echo "No changes to commit"
+git commit -m "chore: auto-generate daily blog posts" || echo "No changes to commit"
 git push origin main || echo "Failed to push"

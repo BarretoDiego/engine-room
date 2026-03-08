@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}Lambda Functions - LocalStack Console{% endblock %}
+
+{% block page_title %}Lambda Functions{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Functions List -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Functions</h2>
+      <span id="function-count" class="panel-count">0</span>
+    </div>
+    <div class="card-body" id="functions-list">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando funcoes...</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const { apiUrl, request, showToast, escapeHtml, showEmpty, showError, formatTimestamp } = window.LocalStackAdmin;
+
+async function loadFunctions() {
+  const container = document.getElementById('functions-list');
+
+  try {
+    const data = await request('/api/lambda/functions');
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    const functions = data.items || data || [];
+    document.getElementById('function-count').textContent = functions.length;
+
+    if (functions.length === 0) {
+      showEmpty(container, 'Nenhuma funcao Lambda encontrada.');
+      return;
+    }
+
+    container.innerHTML = functions.map(fn => `
+      <div class="resource-item">
+        <div class="flex items-center gap-3">
+          <svg class="w-6 h-6 text-brand flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+          </svg>
+          <div>
+            <a href="${basePath}/services/lambda/${encodeURIComponent(fn.name)}" class="resource-title text-brand hover:underline">${escapeHtml(fn.name)}</a>
+            <p class="resource-copy">${escapeHtml(fn.runtime || '-')} · ${escapeHtml(fn.handler || '-')}</p>
+            <p class="resource-copy">${fn.memory_size || 128}MB · ${fn.timeout || 3}s timeout</p>
+          </div>
+        </div>
+        <div class="item-actions">
+          <span class="badge ${fn.state === 'Active' ? 'badge-success' : 'badge-warning'}">${escapeHtml(fn.state || 'Active')}</span>
+        </div>
+      </div>
+    `).join('');
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+// Initial load
+loadFunctions();
+</script>
+{% endblock %}

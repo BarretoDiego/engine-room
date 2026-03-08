@@ -1,0 +1,576 @@
+{% extends "base.html" %}
+
+{% block title %}Route 53 - LocalStack Console{% endblock %}
+
+{% block page_title %}Route 53{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Hosted Zones -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Hosted Zones</h2>
+      <div class="flex items-center gap-3">
+        <span id="zone-count" class="panel-count">0</span>
+        <button class="btn-secondary btn-sm" onclick="showCreateZoneModal()">
+          <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+          </svg>
+          Nova Zone
+        </button>
+      </div>
+    </div>
+    <div class="card-body" id="zones-list">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando hosted zones...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Health Checks -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Health Checks</h2>
+      <div class="flex items-center gap-3">
+        <span id="health-count" class="panel-count">0</span>
+        <button class="btn-secondary btn-sm" onclick="showCreateHealthModal()">
+          <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+          </svg>
+          Novo Check
+        </button>
+      </div>
+    </div>
+    <div class="card-body" id="health-list">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando health checks...</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Create Hosted Zone Modal -->
+<div id="create-zone-modal" class="modal-backdrop hidden">
+  <div class="modal max-w-md">
+    <div class="modal-header">
+      <h2 class="panel-title">Criar Hosted Zone</h2>
+      <button class="btn-ghost btn-icon modal-close">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <form id="create-zone-form" onsubmit="createZone(event)">
+      <div class="modal-body space-y-4">
+        <div>
+          <label class="label">Nome do Dominio</label>
+          <input type="text" id="new-zone-name" class="input" required placeholder="example.com.">
+        </div>
+        <div>
+          <label class="label">Comentario</label>
+          <input type="text" id="new-zone-comment" class="input" placeholder="Comentario opcional">
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="checkbox" id="new-zone-private" class="w-4 h-4">
+          <label for="new-zone-private" class="text-sm">Private Zone</label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary modal-close">Cancelar</button>
+        <button type="submit" class="btn-primary">Criar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Create Health Check Modal -->
+<div id="create-health-modal" class="modal-backdrop hidden">
+  <div class="modal max-w-lg">
+    <div class="modal-header">
+      <h2 class="panel-title">Criar Health Check</h2>
+      <button class="btn-ghost btn-icon modal-close">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <form id="create-health-form" onsubmit="createHealth(event)">
+      <div class="modal-body space-y-4">
+        <div>
+          <label class="label">Caller Reference</label>
+          <input type="text" id="new-health-ref" class="input" required placeholder="unique-ref-123">
+        </div>
+        <div>
+          <label class="label">Tipo</label>
+          <select id="new-health-type" class="select">
+            <option value="HTTP">HTTP</option>
+            <option value="HTTPS">HTTPS</option>
+            <option value="TCP">TCP</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="label">IP Address (opcional)</label>
+            <input type="text" id="new-health-ip" class="input" placeholder="1.2.3.4">
+          </div>
+          <div>
+            <label class="label">Port</label>
+            <input type="number" id="new-health-port" class="input" value="80" min="1" max="65535">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="label">FQDN (opcional)</label>
+            <input type="text" id="new-health-fqdn" class="input" placeholder="example.com">
+          </div>
+          <div>
+            <label class="label">Resource Path</label>
+            <input type="text" id="new-health-path" class="input" placeholder="/health">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary modal-close">Cancelar</button>
+        <button type="submit" class="btn-primary">Criar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Zone Detail Modal -->
+<div id="zone-modal" class="modal-backdrop hidden">
+  <div class="modal max-w-5xl max-h-[90vh] overflow-hidden flex flex-col">
+    <div class="modal-header">
+      <h2 class="panel-title" id="modal-zone-name">-</h2>
+      <button class="btn-ghost btn-icon modal-close">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body overflow-auto" id="zone-detail">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando zone...</span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary modal-close">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Create Record Modal -->
+<div id="create-record-modal" class="modal-backdrop hidden">
+  <div class="modal max-w-lg">
+    <div class="modal-header">
+      <h2 class="panel-title">Criar Record</h2>
+      <button class="btn-ghost btn-icon modal-close">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <form id="create-record-form" onsubmit="createRecord(event)">
+      <div class="modal-body space-y-4">
+        <div>
+          <label class="label">Nome</label>
+          <input type="text" id="new-record-name" class="input" required placeholder="www.example.com.">
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="label">Tipo</label>
+            <select id="new-record-type" class="select">
+              <option value="A">A</option>
+              <option value="AAAA">AAAA</option>
+              <option value="CNAME">CNAME</option>
+              <option value="MX">MX</option>
+              <option value="NS">NS</option>
+              <option value="TXT">TXT</option>
+              <option value="SRV">SRV</option>
+            </select>
+          </div>
+          <div>
+            <label class="label">TTL</label>
+            <input type="number" id="new-record-ttl" class="input" value="300" min="1">
+          </div>
+        </div>
+        <div>
+          <label class="label">Valor (um por linha)</label>
+          <textarea id="new-record-value" class="textarea font-mono" rows="4" placeholder="192.168.1.1&#10;192.168.1.2"></textarea>
+        </div>
+        <input type="hidden" id="record-zone-id">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary modal-close">Cancelar</button>
+        <button type="submit" class="btn-primary">Criar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+const { apiUrl, request, showToast, escapeHtml, showEmpty, showError } = window.LocalStackAdmin;
+let zones = [];
+
+async function loadZones() {
+  const container = document.getElementById('zones-list');
+
+  try {
+    const data = await request('/api/route53/zones');
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    zones = data.items || data || [];
+    document.getElementById('zone-count').textContent = zones.length;
+
+    if (zones.length === 0) {
+      showEmpty(container, 'Nenhuma hosted zone encontrada.');
+      return;
+    }
+
+    container.innerHTML = zones.map(zone => `
+      <div class="resource-item">
+        <div class="flex items-center gap-3">
+          <svg class="w-6 h-6 text-brand flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+          </svg>
+          <div>
+            <button class="resource-title text-left hover:text-brand" onclick="showZoneDetail('${escapeHtml(zone.id)}')">${escapeHtml(zone.name)}</button>
+            <p class="resource-copy text-xs">${zone.private_zone ? 'Private' : 'Public'} · ${zone.resource_record_set_count || 0} records</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="badge badge-sm ${zone.private_zone ? 'badge-warning' : 'badge-success'}">${zone.private_zone ? 'Private' : 'Public'}</span>
+          <button class="btn-danger btn-sm" onclick="deleteZone('${escapeHtml(zone.id)}')">Deletar</button>
+        </div>
+      </div>
+    `).join('');
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+async function loadHealthChecks() {
+  const container = document.getElementById('health-list');
+
+  try {
+    const data = await request('/api/route53/health-checks');
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    const checks = data.items || data || [];
+    document.getElementById('health-count').textContent = checks.length;
+
+    if (checks.length === 0) {
+      showEmpty(container, 'Nenhum health check encontrado.');
+      return;
+    }
+
+    container.innerHTML = checks.map(check => `
+      <div class="resource-item">
+        <div class="flex items-center gap-3">
+          <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
+          </svg>
+          <div>
+            <p class="font-mono text-sm font-bold">${escapeHtml(check.id)}</p>
+            <p class="text-xs text-muted">${check.type} · ${check.fqdn || check.ip_address || '-'}:${check.port || '-'}</p>
+          </div>
+        </div>
+        <button class="btn-danger btn-sm" onclick="deleteHealthCheck('${escapeHtml(check.id)}')">Deletar</button>
+      </div>
+    `).join('');
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+function showCreateZoneModal() {
+  document.getElementById('create-zone-form').reset();
+  document.getElementById('create-zone-modal').classList.remove('hidden');
+}
+
+function showCreateHealthModal() {
+  document.getElementById('create-health-form').reset();
+  document.getElementById('new-health-ref').value = 'hc-' + Date.now();
+  document.getElementById('create-health-modal').classList.remove('hidden');
+}
+
+async function createZone(e) {
+  e.preventDefault();
+
+  const name = document.getElementById('new-zone-name').value;
+  const comment = document.getElementById('new-zone-comment').value;
+  const isPrivate = document.getElementById('new-zone-private').checked;
+
+  try {
+    const result = await request('/api/route53/zones', {
+      method: 'POST',
+      body: JSON.stringify({
+        name,
+        comment,
+        private_zone: isPrivate
+      })
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Hosted zone criada com sucesso!', 'success');
+    document.getElementById('create-zone-modal').classList.add('hidden');
+    loadZones();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function createHealth(e) {
+  e.preventDefault();
+
+  const ref = document.getElementById('new-health-ref').value;
+  const type = document.getElementById('new-health-type').value;
+  const ip = document.getElementById('new-health-ip').value;
+  const port = parseInt(document.getElementById('new-health-port').value) || 80;
+  const fqdn = document.getElementById('new-health-fqdn').value;
+  const path = document.getElementById('new-health-path').value;
+
+  try {
+    const result = await request('/api/route53/health-checks', {
+      method: 'POST',
+      body: JSON.stringify({
+        caller_reference: ref,
+        health_check_type: type,
+        ip_address: ip || null,
+        port: port,
+        fqdn: fqdn || null,
+        resource_path: path || null
+      })
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Health check criado com sucesso!', 'success');
+    document.getElementById('create-health-modal').classList.add('hidden');
+    loadHealthChecks();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function deleteZone(zoneId) {
+  if (!confirm(`Deletar hosted zone "${zoneId}"?`)) return;
+
+  try {
+    const result = await request(`/api/route53/zones/${encodeURIComponent(zoneId)}`, {
+      method: 'DELETE'
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Hosted zone deletada!', 'success');
+    loadZones();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function deleteHealthCheck(checkId) {
+  if (!confirm(`Deletar health check "${checkId}"?`)) return;
+
+  try {
+    const result = await request(`/api/route53/health-checks/${encodeURIComponent(checkId)}`, {
+      method: 'DELETE'
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Health check deletado!', 'success');
+    loadHealthChecks();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function showZoneDetail(zoneId) {
+  const modal = document.getElementById('zone-modal');
+  const container = document.getElementById('zone-detail');
+
+  const zone = zones.find(z => z.id === zoneId);
+  document.getElementById('modal-zone-name').textContent = zone?.name || zoneId;
+  modal.classList.remove('hidden');
+
+  try {
+    const data = await request(`/api/route53/zones/${encodeURIComponent(zoneId)}/records`);
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    const records = data.items || data || [];
+
+    container.innerHTML = `
+      <div class="space-y-4">
+        <div class="flex justify-end">
+          <button class="btn-secondary btn-sm" onclick="showCreateRecordModal('${escapeHtml(zoneId)}')">
+            <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+            </svg>
+            Novo Record
+          </button>
+        </div>
+
+        ${records.length === 0
+          ? '<p class="text-sm text-muted">Nenhum record encontrado.</p>'
+          : `<div class="overflow-x-auto">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Nome</th>
+                    <th>Tipo</th>
+                    <th>TTL</th>
+                    <th>Valor</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${records.map(r => `
+                    <tr>
+                      <td class="font-mono text-sm">${escapeHtml(r.name)}</td>
+                      <td><span class="badge badge-sm">${r.type}</span></td>
+                      <td class="font-mono text-sm">${r.ttl || '-'}</td>
+                      <td class="font-mono text-xs max-w-xs truncate">${(r.records || []).join(', ') || r.alias_target?.DNSName || '-'}</td>
+                      <td>
+                        ${r.type !== 'NS' && r.type !== 'SOA' ? `
+                          <button class="btn-danger btn-sm btn-icon" onclick="deleteRecord('${escapeHtml(zoneId)}', '${escapeHtml(r.name)}', '${r.type}')" title="Deletar">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                            </svg>
+                          </button>
+                        ` : ''}
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>`
+        }
+
+        <div class="mt-4">
+          <p class="text-sm text-muted">Zone ID</p>
+          <p class="font-mono text-sm">${escapeHtml(zoneId)}</p>
+        </div>
+      </div>
+    `;
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+function showCreateRecordModal(zoneId) {
+  document.getElementById('create-record-form').reset();
+  document.getElementById('record-zone-id').value = zoneId;
+
+  const zone = zones.find(z => z.id === zoneId);
+  if (zone) {
+    document.getElementById('new-record-name').value = zone.name;
+  }
+
+  document.getElementById('create-record-modal').classList.remove('hidden');
+}
+
+async function createRecord(e) {
+  e.preventDefault();
+
+  const zoneId = document.getElementById('record-zone-id').value;
+  const name = document.getElementById('new-record-name').value;
+  const type = document.getElementById('new-record-type').value;
+  const ttl = parseInt(document.getElementById('new-record-ttl').value) || 300;
+  const valueStr = document.getElementById('new-record-value').value;
+  const records = valueStr.split('\n').map(r => r.trim()).filter(r => r);
+
+  if (records.length === 0) {
+    showToast('Digite ao menos um valor para o record', 'error');
+    return;
+  }
+
+  try {
+    const result = await request(`/api/route53/zones/${encodeURIComponent(zoneId)}/records`, {
+      method: 'POST',
+      body: JSON.stringify({
+        name,
+        type,
+        ttl,
+        records
+      })
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Record criado com sucesso!', 'success');
+    document.getElementById('create-record-modal').classList.add('hidden');
+    showZoneDetail(zoneId);
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function deleteRecord(zoneId, name, type) {
+  if (!confirm(`Deletar record "${name}" (${type})?`)) return;
+
+  try {
+    const result = await request(`/api/route53/zones/${encodeURIComponent(zoneId)}/records`, {
+      method: 'DELETE',
+      body: JSON.stringify({ name, type })
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Record deletado!', 'success');
+    showZoneDetail(zoneId);
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+// Close modals
+document.querySelectorAll('.modal-close').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.add('hidden'));
+  });
+});
+
+// Initial load
+loadZones();
+loadHealthChecks();
+</script>
+{% endblock %}

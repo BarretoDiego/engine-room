@@ -1,0 +1,417 @@
+{% extends "base.html" %}
+
+{% block title %}ECR - LocalStack Console{% endblock %}
+
+{% block page_title %}Elastic Container Registry{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Repositories -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Repositorios</h2>
+      <div class="flex items-center gap-3">
+        <span id="repo-count" class="panel-count">0</span>
+        <button class="btn-secondary btn-sm" onclick="showCreateRepoModal()">
+          <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+          </svg>
+          Novo Repositorio
+        </button>
+      </div>
+    </div>
+    <div class="card-body" id="repos-list">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando repositorios...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Docker Login Info -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Docker Login</h2>
+    </div>
+    <div class="card-body">
+      <div class="flex gap-4 items-end">
+        <button class="btn-secondary" onclick="getAuthToken()">
+          <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path>
+          </svg>
+          Obter Credenciais
+        </button>
+      </div>
+      <div id="docker-login-info" class="hidden mt-4 space-y-3">
+        <div>
+          <label class="label">Endpoint</label>
+          <div class="flex gap-2">
+            <input type="text" id="docker-endpoint" class="input font-mono" readonly>
+            <button class="btn-secondary btn-icon" onclick="copyField('docker-endpoint')" title="Copiar">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div>
+          <label class="label">Usuario</label>
+          <div class="flex gap-2">
+            <input type="text" id="docker-username" class="input font-mono" readonly>
+            <button class="btn-secondary btn-icon" onclick="copyField('docker-username')" title="Copiar">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div>
+          <label class="label">Senha</label>
+          <div class="flex gap-2">
+            <input type="password" id="docker-password" class="input font-mono" readonly>
+            <button class="btn-secondary btn-icon" onclick="togglePassword()" title="Mostrar/Ocultar">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+              </svg>
+            </button>
+            <button class="btn-secondary btn-icon" onclick="copyField('docker-password')" title="Copiar">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div class="p-3 border border-line rounded-xl bg-brand-light/50">
+          <p class="text-sm font-medium mb-2">Comando Docker Login:</p>
+          <code class="text-xs font-mono" id="docker-login-cmd"></code>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Create Repository Modal -->
+<div id="create-repo-modal" class="modal-backdrop hidden">
+  <div class="modal max-w-md">
+    <div class="modal-header">
+      <h2 class="panel-title">Criar Repositorio</h2>
+      <button class="btn-ghost btn-icon modal-close">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <form id="create-repo-form" onsubmit="createRepo(event)">
+      <div class="modal-body space-y-4">
+        <div>
+          <label class="label">Nome do Repositorio</label>
+          <input type="text" id="new-repo-name" class="input" required placeholder="my-app">
+        </div>
+        <div>
+          <label class="label">Image Tag Mutability</label>
+          <select id="new-repo-mutability" class="select">
+            <option value="MUTABLE">Mutable</option>
+            <option value="IMMUTABLE">Immutable</option>
+          </select>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="checkbox" id="new-repo-scan" class="w-4 h-4">
+          <label for="new-repo-scan" class="text-sm">Scan on Push</label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary modal-close">Cancelar</button>
+        <button type="submit" class="btn-primary">Criar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Repository Detail Modal -->
+<div id="repo-modal" class="modal-backdrop hidden">
+  <div class="modal max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+    <div class="modal-header">
+      <h2 class="panel-title" id="modal-repo-name">-</h2>
+      <button class="btn-ghost btn-icon modal-close">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body overflow-auto" id="repo-detail">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando repositorio...</span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary modal-close">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const { apiUrl, request, showToast, escapeHtml, showEmpty, showError, formatTimestamp } = window.LocalStackAdmin;
+
+async function loadRepos() {
+  const container = document.getElementById('repos-list');
+
+  try {
+    const data = await request('/api/ecr/repositories');
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    const repos = data.items || data || [];
+    document.getElementById('repo-count').textContent = repos.length;
+
+    if (repos.length === 0) {
+      showEmpty(container, 'Nenhum repositorio encontrado.');
+      return;
+    }
+
+    container.innerHTML = repos.map(repo => `
+      <div class="resource-item">
+        <div class="flex items-center gap-3">
+          <svg class="w-6 h-6 text-brand flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"></path>
+          </svg>
+          <div>
+            <button class="resource-title text-left hover:text-brand" onclick="showRepoDetail('${escapeHtml(repo.name)}')">${escapeHtml(repo.name)}</button>
+            <p class="resource-copy text-xs font-mono">${escapeHtml(repo.uri)}</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="badge badge-sm ${repo.image_tag_mutability === 'IMMUTABLE' ? 'badge-warning' : ''}">${repo.image_tag_mutability}</span>
+          <button class="btn-danger btn-sm" onclick="deleteRepo('${escapeHtml(repo.name)}')">Deletar</button>
+        </div>
+      </div>
+    `).join('');
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+function showCreateRepoModal() {
+  document.getElementById('create-repo-form').reset();
+  document.getElementById('create-repo-modal').classList.remove('hidden');
+}
+
+async function createRepo(e) {
+  e.preventDefault();
+
+  const name = document.getElementById('new-repo-name').value;
+  const mutability = document.getElementById('new-repo-mutability').value;
+  const scanOnPush = document.getElementById('new-repo-scan').checked;
+
+  try {
+    const result = await request('/api/ecr/repositories', {
+      method: 'POST',
+      body: JSON.stringify({
+        name,
+        image_tag_mutability: mutability,
+        scan_on_push: scanOnPush
+      })
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Repositorio criado com sucesso!', 'success');
+    document.getElementById('create-repo-modal').classList.add('hidden');
+    loadRepos();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function deleteRepo(name) {
+  if (!confirm(`Deletar repositorio "${name}" e todas as suas imagens?`)) return;
+
+  try {
+    const result = await request(`/api/ecr/repositories/${encodeURIComponent(name)}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ force: true })
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Repositorio deletado!', 'success');
+    loadRepos();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function showRepoDetail(name) {
+  const modal = document.getElementById('repo-modal');
+  const container = document.getElementById('repo-detail');
+
+  document.getElementById('modal-repo-name').textContent = name;
+  modal.classList.remove('hidden');
+
+  try {
+    const [repoData, imagesData] = await Promise.all([
+      request(`/api/ecr/repositories/${encodeURIComponent(name)}`),
+      request(`/api/ecr/repositories/${encodeURIComponent(name)}/images`)
+    ]);
+
+    if (repoData.error) {
+      showError(container, repoData.error);
+      return;
+    }
+
+    const repo = repoData;
+    const images = imagesData.items || imagesData || [];
+
+    container.innerHTML = `
+      <div class="space-y-6">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <p class="text-sm text-muted">URI</p>
+            <p class="font-mono text-sm break-all">${escapeHtml(repo.uri)}</p>
+          </div>
+          <div>
+            <p class="text-sm text-muted">Registry ID</p>
+            <p class="font-mono text-sm">${escapeHtml(repo.registry_id)}</p>
+          </div>
+          <div>
+            <p class="text-sm text-muted">Tag Mutability</p>
+            <span class="badge badge-sm ${repo.image_tag_mutability === 'IMMUTABLE' ? 'badge-warning' : ''}">${repo.image_tag_mutability}</span>
+          </div>
+          <div>
+            <p class="text-sm text-muted">Scan on Push</p>
+            <span class="badge badge-sm ${repo.scan_on_push ? 'badge-success' : ''}">${repo.scan_on_push ? 'Enabled' : 'Disabled'}</span>
+          </div>
+          <div>
+            <p class="text-sm text-muted">Criado</p>
+            <p class="text-sm">${formatTimestamp(repo.created)}</p>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between items-center mb-3">
+            <p class="text-sm text-muted">Images (${images.length})</p>
+          </div>
+          ${images.length === 0
+            ? '<p class="text-sm text-muted">Nenhuma imagem encontrada.</p>'
+            : `<div class="space-y-2">${images.map(img => `
+              <div class="resource-item">
+                <div>
+                  <p class="font-mono text-sm">${img.tag ? escapeHtml(img.tag) : '<untagged>'}</p>
+                  <p class="text-xs text-muted font-mono truncate">${escapeHtml(img.digest?.substring(0, 30))}...</p>
+                </div>
+                <button class="btn-danger btn-sm btn-icon" onclick="deleteImage('${escapeHtml(name)}', '${escapeHtml(img.digest)}', '${escapeHtml(img.tag || '')}')" title="Deletar">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                  </svg>
+                </button>
+              </div>
+            `).join('')}</div>`
+          }
+        </div>
+
+        <div class="p-3 border border-line rounded-xl bg-brand-light/50">
+          <p class="text-sm font-medium mb-2">Docker Commands:</p>
+          <div class="space-y-2 text-xs font-mono">
+            <p><span class="text-muted"># Build:</span> docker build -t ${escapeHtml(repo.uri)}:latest .</p>
+            <p><span class="text-muted"># Push:</span> docker push ${escapeHtml(repo.uri)}:latest</p>
+            <p><span class="text-muted"># Pull:</span> docker pull ${escapeHtml(repo.uri)}:latest</p>
+          </div>
+        </div>
+
+        <div>
+          <p class="text-sm text-muted mb-1">ARN</p>
+          <p class="font-mono text-xs break-all">${escapeHtml(repo.arn)}</p>
+        </div>
+      </div>
+    `;
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+async function deleteImage(repoName, digest, tag) {
+  if (!confirm(`Deletar imagem "${tag || digest.substring(0, 12)}"?`)) return;
+
+  const imageId = tag ? { imageTag: tag } : { imageDigest: digest };
+
+  try {
+    const result = await request(`/api/ecr/repositories/${encodeURIComponent(repoName)}/images`, {
+      method: 'DELETE',
+      body: JSON.stringify({ image_ids: [imageId] })
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Imagem deletada!', 'success');
+    showRepoDetail(repoName);
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function getAuthToken() {
+  try {
+    const data = await request('/api/ecr/auth');
+
+    if (data.error) {
+      showToast(data.error, 'error');
+      return;
+    }
+
+    const auth = data.auth_data?.[0];
+    if (!auth) {
+      showToast('Nao foi possivel obter credenciais', 'error');
+      return;
+    }
+
+    document.getElementById('docker-endpoint').value = auth.endpoint;
+    document.getElementById('docker-username').value = auth.username;
+    document.getElementById('docker-password').value = auth.password;
+    document.getElementById('docker-login-cmd').textContent =
+      `docker login --username ${auth.username} --password-stdin ${auth.endpoint}`;
+
+    document.getElementById('docker-login-info').classList.remove('hidden');
+    showToast('Credenciais obtidas!', 'success');
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+function copyField(fieldId) {
+  const field = document.getElementById(fieldId);
+  navigator.clipboard.writeText(field.value).then(() => {
+    showToast('Copiado!', 'success');
+  });
+}
+
+function togglePassword() {
+  const field = document.getElementById('docker-password');
+  field.type = field.type === 'password' ? 'text' : 'password';
+}
+
+// Close modals
+document.querySelectorAll('.modal-close').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.add('hidden'));
+  });
+});
+
+// Initial load
+loadRepos();
+</script>
+{% endblock %}

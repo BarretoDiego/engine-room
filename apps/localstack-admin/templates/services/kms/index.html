@@ -1,0 +1,625 @@
+{% extends "base.html" %}
+
+{% block title %}KMS - LocalStack Console{% endblock %}
+
+{% block page_title %}Key Management Service{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- KMS Keys -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Chaves KMS</h2>
+      <div class="flex items-center gap-3">
+        <span id="key-count" class="panel-count">0</span>
+        <button class="btn-secondary btn-sm" onclick="showCreateKeyModal()">
+          <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+          </svg>
+          Nova Chave
+        </button>
+      </div>
+    </div>
+    <div class="card-body" id="keys-list">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando chaves...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Encrypt/Decrypt Tool -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Ferramenta de Encriptacao</h2>
+    </div>
+    <div class="card-body">
+      <div class="grid gap-4">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="label">Chave KMS</label>
+            <select id="encrypt-key" class="select">
+              <option value="">Selecione uma chave</option>
+            </select>
+          </div>
+          <div>
+            <label class="label">Operacao</label>
+            <div class="tabs mt-2">
+              <button type="button" class="tab tab-active" onclick="setCryptoMode('encrypt')" id="tab-encrypt">Encrypt</button>
+              <button type="button" class="tab" onclick="setCryptoMode('decrypt')" id="tab-decrypt">Decrypt</button>
+            </div>
+          </div>
+        </div>
+        <div id="encrypt-section">
+          <label class="label">Texto para Encriptar</label>
+          <textarea id="encrypt-plaintext" class="textarea font-mono" rows="3" placeholder="Texto simples para encriptar..."></textarea>
+        </div>
+        <div id="decrypt-section" class="hidden">
+          <label class="label">Texto Encriptado (Base64)</label>
+          <textarea id="decrypt-ciphertext" class="textarea font-mono" rows="3" placeholder="Ciphertext em base64..."></textarea>
+        </div>
+        <div class="flex gap-2">
+          <button class="btn-primary" onclick="performCrypto()">
+            <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+            </svg>
+            <span id="crypto-btn-text">Encrypt</span>
+          </button>
+        </div>
+        <div id="crypto-result-container" class="hidden">
+          <label class="label">Resultado</label>
+          <div class="flex gap-2">
+            <input type="text" id="crypto-result" class="input font-mono" readonly>
+            <button class="btn-secondary btn-icon" onclick="copyCryptoResult()" title="Copiar">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Create Key Modal -->
+<div id="create-key-modal" class="modal-backdrop hidden">
+  <div class="modal max-w-lg">
+    <div class="modal-header">
+      <h2 class="panel-title">Criar Chave KMS</h2>
+      <button class="btn-ghost btn-icon modal-close">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <form id="create-key-form" onsubmit="createKey(event)">
+      <div class="modal-body space-y-4">
+        <div>
+          <label class="label">Descricao</label>
+          <input type="text" id="new-key-description" class="input" placeholder="Descricao da chave">
+        </div>
+        <div>
+          <label class="label">Key Usage</label>
+          <select id="new-key-usage" class="select">
+            <option value="ENCRYPT_DECRYPT">Encrypt & Decrypt</option>
+            <option value="SIGN_VERIFY">Sign & Verify</option>
+            <option value="GENERATE_VERIFY_MAC">Generate & Verify MAC</option>
+          </select>
+        </div>
+        <div>
+          <label class="label">Key Spec</label>
+          <select id="new-key-spec" class="select">
+            <option value="SYMMETRIC_DEFAULT">SYMMETRIC_DEFAULT</option>
+            <option value="RSA_2048">RSA_2048</option>
+            <option value="RSA_3072">RSA_3072</option>
+            <option value="RSA_4096">RSA_4096</option>
+            <option value="HMAC_256">HMAC_256</option>
+          </select>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="checkbox" id="new-key-enabled" class="w-4 h-4" checked>
+          <label for="new-key-enabled" class="text-sm">Habilitar chave</label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary modal-close">Cancelar</button>
+        <button type="submit" class="btn-primary">Criar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Key Detail Modal -->
+<div id="key-modal" class="modal-backdrop hidden">
+  <div class="modal max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
+    <div class="modal-header">
+      <h2 class="panel-title" id="modal-key-id">-</h2>
+      <button class="btn-ghost btn-icon modal-close">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body overflow-auto" id="key-detail">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando chave...</span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary modal-close">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Aliases Modal -->
+<div id="aliases-modal" class="modal-backdrop hidden">
+  <div class="modal max-w-lg">
+    <div class="modal-header">
+      <h2 class="panel-title">Gerenciar Aliases</h2>
+      <button class="btn-ghost btn-icon modal-close">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body space-y-4">
+      <div id="aliases-list" class="space-y-2"></div>
+      <div class="border-t border-line pt-4">
+        <label class="label">Criar Novo Alias</label>
+        <div class="flex gap-2">
+          <input type="text" id="new-alias-name" class="input" placeholder="alias/my-key">
+          <input type="hidden" id="alias-key-id">
+          <button class="btn-primary btn-sm" onclick="createAlias()">Criar</button>
+        </div>
+        <p class="text-xs text-muted mt-1">O alias deve comecar com "alias/"</p>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary modal-close">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const { apiUrl, request, showToast, escapeHtml, showEmpty, showError, formatTimestamp } = window.LocalStackAdmin;
+let currentCryptoMode = 'encrypt';
+let keys = [];
+
+async function loadKeys() {
+  const container = document.getElementById('keys-list');
+
+  try {
+    const data = await request('/api/kms/keys');
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    keys = data.items || data || [];
+    document.getElementById('key-count').textContent = keys.length;
+
+    // Populate key select
+    const keySelect = document.getElementById('encrypt-key');
+    keySelect.innerHTML = '<option value="">Selecione uma chave</option>' +
+      keys.map(k => `<option value="${escapeHtml(k.id)}">${escapeHtml(k.id)}</option>`).join('');
+
+    if (keys.length === 0) {
+      showEmpty(container, 'Nenhuma chave KMS encontrada.');
+      return;
+    }
+
+    container.innerHTML = keys.map(key => `
+      <div class="resource-item">
+        <div class="flex items-center gap-3">
+          <svg class="w-6 h-6 text-brand flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path>
+          </svg>
+          <div>
+            <button class="resource-title text-left hover:text-brand font-mono" onclick="showKeyDetail('${escapeHtml(key.id)}')">${escapeHtml(key.id)}</button>
+            <p class="resource-copy text-xs font-mono truncate">${escapeHtml(key.arn)}</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button class="btn-ghost btn-sm" onclick="showAliasesModal('${escapeHtml(key.id)}')" title="Aliases">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    `).join('');
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+function showCreateKeyModal() {
+  document.getElementById('create-key-form').reset();
+  document.getElementById('new-key-enabled').checked = true;
+  document.getElementById('create-key-modal').classList.remove('hidden');
+}
+
+async function createKey(e) {
+  e.preventDefault();
+
+  const description = document.getElementById('new-key-description').value;
+  const keyUsage = document.getElementById('new-key-usage').value;
+  const keySpec = document.getElementById('new-key-spec').value;
+  const enabled = document.getElementById('new-key-enabled').checked;
+
+  try {
+    const result = await request('/api/kms/keys', {
+      method: 'POST',
+      body: JSON.stringify({
+        description,
+        key_usage: keyUsage,
+        key_spec: keySpec,
+        enabled,
+      })
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Chave criada com sucesso!', 'success');
+    document.getElementById('create-key-modal').classList.add('hidden');
+    loadKeys();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function showKeyDetail(keyId) {
+  const modal = document.getElementById('key-modal');
+  const container = document.getElementById('key-detail');
+
+  document.getElementById('modal-key-id').textContent = keyId;
+  modal.classList.remove('hidden');
+
+  try {
+    const data = await request(`/api/kms/keys/${encodeURIComponent(keyId)}`);
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    const stateColors = {
+      'Enabled': 'badge-success',
+      'Disabled': 'badge-warning',
+      'PendingDeletion': 'badge-danger',
+      'PendingImport': 'badge-warning',
+    };
+
+    container.innerHTML = `
+      <div class="space-y-6">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <p class="text-sm text-muted">Estado</p>
+            <span class="badge badge-sm ${stateColors[data.state] || ''}">${data.state}</span>
+          </div>
+          <div>
+            <p class="text-sm text-muted">Habilitada</p>
+            <p class="text-sm">${data.enabled ? 'Sim' : 'Nao'}</p>
+          </div>
+          <div>
+            <p class="text-sm text-muted">Key Usage</p>
+            <p class="text-sm">${escapeHtml(data.key_usage)}</p>
+          </div>
+          <div>
+            <p class="text-sm text-muted">Key Spec</p>
+            <p class="text-sm font-mono">${escapeHtml(data.key_spec)}</p>
+          </div>
+          <div>
+            <p class="text-sm text-muted">Origem</p>
+            <p class="text-sm">${escapeHtml(data.origin)}</p>
+          </div>
+          <div>
+            <p class="text-sm text-muted">Gerenciado por</p>
+            <p class="text-sm">${escapeHtml(data.key_manager)}</p>
+          </div>
+          <div>
+            <p class="text-sm text-muted">Criado em</p>
+            <p class="text-sm">${formatTimestamp(data.creation_date)}</p>
+          </div>
+          ${data.deletion_date ? `
+            <div>
+              <p class="text-sm text-muted">Delecao em</p>
+              <p class="text-sm text-danger">${formatTimestamp(data.deletion_date)}</p>
+            </div>
+          ` : ''}
+        </div>
+
+        ${data.description ? `
+          <div>
+            <p class="text-sm text-muted">Descricao</p>
+            <p class="text-sm">${escapeHtml(data.description)}</p>
+          </div>
+        ` : ''}
+
+        ${data.encryption_algorithms && data.encryption_algorithms.length > 0 ? `
+          <div>
+            <p class="text-sm text-muted mb-2">Algoritmos de Encriptacao</p>
+            <div class="flex flex-wrap gap-2">
+              ${data.encryption_algorithms.map(a => `<span class="badge badge-sm">${escapeHtml(a)}</span>`).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        ${data.signing_algorithms && data.signing_algorithms.length > 0 ? `
+          <div>
+            <p class="text-sm text-muted mb-2">Algoritmos de Assinatura</p>
+            <div class="flex flex-wrap gap-2">
+              ${data.signing_algorithms.map(a => `<span class="badge badge-sm">${escapeHtml(a)}</span>`).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        <div class="flex gap-2">
+          ${data.state === 'Enabled' ? `
+            <button class="btn-secondary btn-sm" onclick="toggleKey('${escapeHtml(keyId)}', 'disable')">Desabilitar</button>
+          ` : data.state === 'Disabled' ? `
+            <button class="btn-secondary btn-sm" onclick="toggleKey('${escapeHtml(keyId)}', 'enable')">Habilitar</button>
+          ` : ''}
+          ${data.state !== 'PendingDeletion' ? `
+            <button class="btn-danger btn-sm" onclick="scheduleDeletion('${escapeHtml(keyId)}')">Agendar Delecao</button>
+          ` : `
+            <button class="btn-secondary btn-sm" onclick="cancelDeletion('${escapeHtml(keyId)}')">Cancelar Delecao</button>
+          `}
+        </div>
+
+        <div>
+          <p class="text-sm text-muted mb-1">ARN</p>
+          <p class="font-mono text-xs break-all">${escapeHtml(data.arn)}</p>
+        </div>
+      </div>
+    `;
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+async function toggleKey(keyId, action) {
+  try {
+    const result = await request(`/api/kms/keys/${encodeURIComponent(keyId)}/${action}`, {
+      method: 'POST'
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast(`Chave ${action === 'enable' ? 'habilitada' : 'desabilitada'}!`, 'success');
+    showKeyDetail(keyId);
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function scheduleDeletion(keyId) {
+  if (!confirm(`Agendar delecao da chave "${keyId}"?`)) return;
+
+  try {
+    const result = await request(`/api/kms/keys/${encodeURIComponent(keyId)}/deletion`, {
+      method: 'POST'
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Delecao agendada!', 'success');
+    showKeyDetail(keyId);
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function cancelDeletion(keyId) {
+  try {
+    const result = await request(`/api/kms/keys/${encodeURIComponent(keyId)}/deletion`, {
+      method: 'DELETE'
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Delecao cancelada!', 'success');
+    showKeyDetail(keyId);
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function showAliasesModal(keyId) {
+  document.getElementById('alias-key-id').value = keyId;
+  document.getElementById('new-alias-name').value = '';
+  const container = document.getElementById('aliases-list');
+
+  document.getElementById('aliases-modal').classList.remove('hidden');
+  container.innerHTML = '<div class="flex items-center justify-center py-4"><div class="spinner"></div></div>';
+
+  try {
+    const data = await request(`/api/kms/keys/${encodeURIComponent(keyId)}/aliases`);
+
+    if (data.error) {
+      container.innerHTML = `<p class="text-danger text-sm">${escapeHtml(data.error)}</p>`;
+      return;
+    }
+
+    const aliases = data.items || data || [];
+
+    if (aliases.length === 0) {
+      container.innerHTML = '<p class="text-sm text-muted">Nenhum alias configurado.</p>';
+      return;
+    }
+
+    container.innerHTML = aliases.map(alias => `
+      <div class="flex justify-between items-center p-2 border border-line rounded-lg">
+        <div>
+          <p class="font-mono text-sm">${escapeHtml(alias.name)}</p>
+          <p class="text-xs text-muted">${formatTimestamp(alias.last_updated || alias.created)}</p>
+        </div>
+        ${!alias.name.startsWith('alias/aws/') ? `
+          <button class="btn-danger btn-sm btn-icon" onclick="deleteAlias('${escapeHtml(alias.name)}', '${escapeHtml(keyId)}')">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+            </svg>
+          </button>
+        ` : ''}
+      </div>
+    `).join('');
+
+  } catch (error) {
+    container.innerHTML = `<p class="text-danger text-sm">${escapeHtml(error.message)}</p>`;
+  }
+}
+
+async function createAlias() {
+  const keyId = document.getElementById('alias-key-id').value;
+  const aliasName = document.getElementById('new-alias-name').value;
+
+  if (!aliasName.startsWith('alias/')) {
+    showToast('O alias deve comecar com "alias/"', 'error');
+    return;
+  }
+
+  try {
+    const result = await request('/api/kms/aliases', {
+      method: 'POST',
+      body: JSON.stringify({
+        alias_name: aliasName,
+        target_key_id: keyId
+      })
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Alias criado!', 'success');
+    document.getElementById('new-alias-name').value = '';
+    showAliasesModal(keyId);
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function deleteAlias(aliasName, keyId) {
+  if (!confirm(`Deletar alias "${aliasName}"?`)) return;
+
+  try {
+    const result = await request(`/api/kms/aliases/${encodeURIComponent(aliasName)}`, {
+      method: 'DELETE'
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Alias deletado!', 'success');
+    showAliasesModal(keyId);
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+function setCryptoMode(mode) {
+  currentCryptoMode = mode;
+  document.getElementById('encrypt-section').classList.toggle('hidden', mode !== 'encrypt');
+  document.getElementById('decrypt-section').classList.toggle('hidden', mode !== 'decrypt');
+  document.getElementById('tab-encrypt').classList.toggle('tab-active', mode === 'encrypt');
+  document.getElementById('tab-decrypt').classList.toggle('tab-active', mode === 'decrypt');
+  document.getElementById('crypto-btn-text').textContent = mode === 'encrypt' ? 'Encrypt' : 'Decrypt';
+  document.getElementById('crypto-result-container').classList.add('hidden');
+}
+
+async function performCrypto() {
+  const keyId = document.getElementById('encrypt-key').value;
+
+  if (!keyId) {
+    showToast('Selecione uma chave KMS', 'error');
+    return;
+  }
+
+  const resultContainer = document.getElementById('crypto-result-container');
+  const resultInput = document.getElementById('crypto-result');
+
+  try {
+    if (currentCryptoMode === 'encrypt') {
+      const plaintext = document.getElementById('encrypt-plaintext').value;
+      if (!plaintext) {
+        showToast('Digite o texto para encriptar', 'error');
+        return;
+      }
+
+      const result = await request(`/api/kms/keys/${encodeURIComponent(keyId)}/encrypt`, {
+        method: 'POST',
+        body: JSON.stringify({ plaintext })
+      });
+
+      if (result.error) {
+        showToast(result.error, 'error');
+        return;
+      }
+
+      resultInput.value = result.ciphertext_blob;
+      showToast('Texto encriptado com sucesso!', 'success');
+    } else {
+      const ciphertext = document.getElementById('decrypt-ciphertext').value;
+      if (!ciphertext) {
+        showToast('Digite o texto encriptado', 'error');
+        return;
+      }
+
+      const result = await request(`/api/kms/keys/${encodeURIComponent(keyId)}/decrypt`, {
+        method: 'POST',
+        body: JSON.stringify({ ciphertext_blob: ciphertext })
+      });
+
+      if (result.error) {
+        showToast(result.error, 'error');
+        return;
+      }
+
+      resultInput.value = result.plaintext;
+      showToast('Texto decriptado com sucesso!', 'success');
+    }
+
+    resultContainer.classList.remove('hidden');
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+function copyCryptoResult() {
+  const result = document.getElementById('crypto-result').value;
+  navigator.clipboard.writeText(result).then(() => {
+    showToast('Copiado!', 'success');
+  });
+}
+
+// Close modals
+document.querySelectorAll('.modal-close').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.add('hidden'));
+  });
+});
+
+// Initial load
+loadKeys();
+</script>
+{% endblock %}

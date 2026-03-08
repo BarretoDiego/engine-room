@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+
+{% block title %}DynamoDB Tables - LocalStack Console{% endblock %}
+
+{% block page_title %}DynamoDB Tables{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Create Table Form -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Criar Tabela</h2>
+    </div>
+    <div class="card-body">
+      <form id="create-table-form" class="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <input type="text" name="name" class="input" placeholder="Nome da tabela" required>
+        <input type="text" name="partition_key" class="input" placeholder="Partition Key" value="id">
+        <select name="partition_type" class="select">
+          <option value="S">String</option>
+          <option value="N">Number</option>
+          <option value="B">Binary</option>
+        </select>
+        <button type="submit" class="btn-primary">Criar Tabela</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Tables List -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Tabelas</h2>
+      <span id="table-count" class="panel-count">0</span>
+    </div>
+    <div class="card-body" id="tables-list">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando tabelas...</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const { apiUrl, request, showToast, handleDelete, escapeHtml, showEmpty, showError } = window.LocalStackAdmin;
+
+async function loadTables() {
+  const container = document.getElementById('tables-list');
+
+  try {
+    const data = await request('/api/dynamodb/tables');
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    const tables = data.items || data || [];
+    document.getElementById('table-count').textContent = tables.length;
+
+    if (tables.length === 0) {
+      showEmpty(container, 'Nenhuma tabela encontrada. Crie uma tabela acima.');
+      return;
+    }
+
+    container.innerHTML = tables.map(table => `
+      <div class="resource-item">
+        <div class="flex items-center gap-3">
+          <svg class="w-6 h-6 text-brand flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"></path>
+          </svg>
+          <div>
+            <a href="${basePath}/services/dynamodb/${encodeURIComponent(table.name)}" class="resource-title text-brand hover:underline">${escapeHtml(table.name)}</a>
+            <p class="resource-copy">${table.keys?.map(k => `${k.name}:${k.type} (${k.kind})`).join(', ') || '-'}</p>
+            <p class="resource-copy">${table.item_count || 0} itens · Status: ${table.status || 'ACTIVE'}</p>
+          </div>
+        </div>
+        <div class="item-actions">
+          <button class="btn-danger" data-delete="table" data-name="${escapeHtml(table.name)}">Excluir</button>
+        </div>
+      </div>
+    `).join('');
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+// Create table
+document.getElementById('create-table-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const name = form.name.value.trim();
+  const partitionKey = form.partition_key.value.trim() || 'id';
+  const partitionType = form.partition_type.value;
+
+  if (!name) return;
+
+  try {
+    await request('/api/dynamodb/tables', {
+      method: 'POST',
+      body: JSON.stringify({ name, partition_key: partitionKey, partition_type: partitionType })
+    });
+
+    showToast('Tabela criada com sucesso');
+    form.reset();
+    form.partition_key.value = 'id';
+    loadTables();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+});
+
+// Delete table
+document.addEventListener('click', async (e) => {
+  const deleteBtn = e.target.closest('[data-delete="table"]');
+  if (!deleteBtn) return;
+
+  e.preventDefault();
+
+  const confirmed = await handleDelete({
+    resourceType: 'Tabela',
+    resourceName: deleteBtn.dataset.name,
+    endpoint: `/api/dynamodb/tables/${encodeURIComponent(deleteBtn.dataset.name)}`,
+    method: 'DELETE'
+  });
+
+  if (confirmed) {
+    loadTables();
+  }
+});
+
+// Initial load
+loadTables();
+</script>
+{% endblock %}

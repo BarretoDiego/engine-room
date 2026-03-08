@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}API Gateway - LocalStack Console{% endblock %}
+
+{% block page_title %}API Gateway{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- APIs List -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">REST APIs</h2>
+      <span id="api-count" class="panel-count">0</span>
+    </div>
+    <div class="card-body" id="apis-list">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando APIs...</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const { apiUrl, request, escapeHtml, showEmpty, showError, formatTimestamp } = window.LocalStackAdmin;
+
+async function loadAPIs() {
+  const container = document.getElementById('apis-list');
+
+  try {
+    const data = await request('/api/apigateway/apis');
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    const apis = data.items || data || [];
+    document.getElementById('api-count').textContent = apis.length;
+
+    if (apis.length === 0) {
+      showEmpty(container, 'Nenhuma REST API encontrada.');
+      return;
+    }
+
+    container.innerHTML = apis.map(api => `
+      <div class="resource-item">
+        <div class="flex items-center gap-3">
+          <svg class="w-6 h-6 text-brand flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+          </svg>
+          <div>
+            <p class="resource-title">${escapeHtml(api.name)}</p>
+            <p class="resource-copy">ID: ${escapeHtml(api.id)}</p>
+            <p class="resource-copy">Criado em ${formatTimestamp(api.created)}</p>
+          </div>
+        </div>
+        <div class="item-actions">
+          <a href="${localstackPublicUrl}/restapis/${api.id}/_localstack/swagger/" target="_blank" class="btn-secondary btn-sm">Swagger</a>
+        </div>
+      </div>
+    `).join('');
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+// Initial load
+loadAPIs();
+</script>
+{% endblock %}

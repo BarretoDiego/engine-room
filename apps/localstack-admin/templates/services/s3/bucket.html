@@ -1,0 +1,417 @@
+{% extends "base.html" %}
+
+{% block title %}S3: {{ bucket_name }} - LocalStack Console{% endblock %}
+
+{% block page_title %}{{ bucket_name }}{% endblock %}
+
+{% block page_description %}S3 Bucket{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Breadcrumb -->
+  <nav class="flex items-center gap-2 text-sm">
+    <a href="{{ url_for('admin.s3_list') }}" class="text-brand hover:underline">S3 Buckets</a>
+    <svg class="w-4 h-4 text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+    </svg>
+    <span class="text-muted">{{ bucket_name }}</span>
+  </nav>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab tab-active" data-tab="objects">Objetos</button>
+    <button class="tab" data-tab="policy">Policy</button>
+    <button class="tab" data-tab="cors">CORS</button>
+    <button class="tab" data-tab="settings">Configuracoes</button>
+  </div>
+
+  <!-- Objects Tab -->
+  <div data-tab-panel="objects">
+    <!-- Upload Form -->
+    <div class="card mb-4">
+      <div class="card-header">
+        <h2 class="panel-title">Upload de Objeto</h2>
+      </div>
+      <div class="card-body">
+        <form id="upload-form" class="flex gap-3 flex-wrap">
+          <input type="text" name="key" class="input flex-1 min-w-[200px]" placeholder="caminho/do/arquivo.txt" required>
+          <textarea name="content" class="textarea flex-[2] min-w-[300px] min-h-[80px]" placeholder="Conteudo do arquivo (texto)"></textarea>
+          <input type="text" name="content_type" class="input w-48" placeholder="text/plain">
+          <button type="submit" class="btn-primary">Upload</button>
+        </form>
+        <p class="text-sm text-muted mt-2">Para arquivos binarios, use a AWS CLI ou SDK.</p>
+      </div>
+    </div>
+
+    <!-- Object Browser -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="panel-title">Objetos</h2>
+        <span id="object-count" class="panel-count">0</span>
+      </div>
+      <div class="card-body" id="objects-list">
+        <div class="flex items-center justify-center py-8">
+          <div class="spinner"></div>
+          <span class="ml-3 text-muted">Carregando objetos...</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Policy Tab -->
+  <div data-tab-panel="policy" class="hidden">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="panel-title">Bucket Policy</h2>
+      </div>
+      <div class="card-body">
+        <form id="policy-form">
+          <textarea name="policy" id="policy-editor" class="textarea font-mono text-sm w-full" rows="15" placeholder='{\n  "Version": "2012-10-17",\n  "Statement": []\n}'></textarea>
+          <div class="flex gap-3 mt-4">
+            <button type="submit" class="btn-primary">Salvar Policy</button>
+            <button type="button" id="delete-policy" class="btn-danger">Remover Policy</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- CORS Tab -->
+  <div data-tab-panel="cors" class="hidden">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="panel-title">CORS Configuration</h2>
+      </div>
+      <div class="card-body">
+        <form id="cors-form">
+          <textarea name="cors" id="cors-editor" class="textarea font-mono text-sm w-full" rows="15" placeholder='[\n  {\n    "AllowedOrigins": ["*"],\n    "AllowedMethods": ["GET", "PUT"],\n    "AllowedHeaders": ["*"]\n  }\n]'></textarea>
+          <div class="flex gap-3 mt-4">
+            <button type="submit" class="btn-primary">Salvar CORS</button>
+            <button type="button" id="delete-cors" class="btn-danger">Remover CORS</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Tab -->
+  <div data-tab-panel="settings" class="hidden">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="panel-title">Configuracoes do Bucket</h2>
+      </div>
+      <div class="card-body">
+        <div id="bucket-settings">
+          <div class="flex items-center justify-center py-8">
+            <div class="spinner"></div>
+            <span class="ml-3 text-muted">Carregando configuracoes...</span>
+          </div>
+        </div>
+
+        <div class="border-t border-line mt-6 pt-6">
+          <h3 class="text-lg font-semibold text-danger mb-4">Zona de Perigo</h3>
+          <p class="text-muted mb-4">Ao excluir o bucket, todos os objetos serao perdidos permanentemente.</p>
+          <button id="delete-bucket" class="btn-danger">Excluir Bucket</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Object Detail Modal -->
+<div id="object-modal" class="modal-backdrop hidden">
+  <div class="modal max-w-4xl">
+    <div class="modal-header">
+      <h2 class="panel-title" id="modal-object-key">-</h2>
+      <button class="btn-ghost btn-icon modal-close">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="space-y-4">
+        <div class="grid grid-cols-3 gap-4 text-sm">
+          <div>
+            <span class="text-muted">Tamanho:</span>
+            <span id="modal-size" class="font-mono">-</span>
+          </div>
+          <div>
+            <span class="text-muted">Tipo:</span>
+            <span id="modal-content-type" class="font-mono">-</span>
+          </div>
+          <div>
+            <span class="text-muted">Modificado:</span>
+            <span id="modal-last-modified">-</span>
+          </div>
+        </div>
+
+        <div class="border-t border-line pt-4">
+          <h3 class="font-semibold mb-2">Conteudo</h3>
+          <pre id="modal-content" class="code-block max-h-96 overflow-auto"></pre>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button id="download-object" class="btn-secondary">Download</button>
+      <button id="delete-object" class="btn-danger">Excluir</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const { apiUrl, request, showToast, formatTimestamp, formatBytes, escapeHtml, showEmpty, showError, initTabs } = window.LocalStackAdmin;
+
+const bucketName = {{ bucket_name|tojson }};
+let currentPrefix = '';
+let currentObject = null;
+
+// Initialize tabs
+initTabs(document.querySelector('[data-tabs]') || document.body);
+
+// Load objects
+async function loadObjects(prefix = '') {
+  const container = document.getElementById('objects-list');
+  currentPrefix = prefix;
+
+  try {
+    const data = await request(`/api/s3/buckets/${encodeURIComponent(bucketName)}/objects?prefix=${encodeURIComponent(prefix)}`);
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    const folders = data.folders || [];
+    const files = data.files || [];
+    document.getElementById('object-count').textContent = folders.length + files.length;
+
+    if (folders.length === 0 && files.length === 0) {
+      showEmpty(container, prefix ? 'Esta pasta esta vazia.' : 'Nenhum objeto encontrado. Faca upload acima.');
+      return;
+    }
+
+    let html = '';
+
+    // Parent folder link
+    if (prefix) {
+      const parentPrefix = prefix.split('/').slice(0, -2).join('/') + (prefix.split('/').length > 2 ? '/' : '');
+      html += `
+        <div class="resource-item cursor-pointer hover:bg-brand-light" onclick="loadObjects('${escapeHtml(parentPrefix)}')">
+          <div class="flex items-center gap-3">
+            <svg class="w-6 h-6 text-muted flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"></path>
+            </svg>
+            <span class="text-muted">..</span>
+          </div>
+        </div>
+      `;
+    }
+
+    // Folders
+    folders.forEach(folder => {
+      html += `
+        <div class="resource-item cursor-pointer hover:bg-brand-light" onclick="loadObjects('${escapeHtml(folder.key)}')">
+          <div class="flex items-center gap-3">
+            <svg class="w-6 h-6 text-brand flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path>
+            </svg>
+            <span class="font-medium">${escapeHtml(folder.name)}/</span>
+          </div>
+        </div>
+      `;
+    });
+
+    // Files
+    files.forEach(file => {
+      html += `
+        <div class="resource-item">
+          <div class="flex items-center gap-3">
+            <svg class="w-6 h-6 text-muted flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
+            </svg>
+            <div>
+              <button class="resource-title text-left hover:text-brand" onclick="showObjectDetail('${escapeHtml(file.key)}')">${escapeHtml(file.name)}</button>
+              <p class="resource-copy">${formatBytes(file.size)} · ${formatTimestamp(file.last_modified)}</p>
+            </div>
+          </div>
+          <div class="item-actions">
+            <button class="btn-danger btn-sm" data-delete="object" data-key="${escapeHtml(file.key)}">Excluir</button>
+          </div>
+        </div>
+      `;
+    });
+
+    container.innerHTML = html;
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+// Show object detail
+async function showObjectDetail(key) {
+  const modal = document.getElementById('object-modal');
+  currentObject = key;
+
+  try {
+    const data = await request(`/api/s3/buckets/${encodeURIComponent(bucketName)}/objects/${encodeURIComponent(key)}`);
+
+    document.getElementById('modal-object-key').textContent = key;
+    document.getElementById('modal-size').textContent = formatBytes(data.size);
+    document.getElementById('modal-content-type').textContent = data.content_type || '-';
+    document.getElementById('modal-last-modified').textContent = formatTimestamp(data.last_modified);
+
+    // Format content
+    let content = data.body || '';
+    if (!data.is_binary && data.content_type?.includes('json')) {
+      try {
+        content = JSON.stringify(JSON.parse(content), null, 2);
+      } catch (e) {}
+    }
+
+    document.getElementById('modal-content').textContent = content;
+    modal.classList.remove('hidden');
+
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+// Close modal
+document.querySelector('#object-modal .modal-close').addEventListener('click', () => {
+  document.getElementById('object-modal').classList.add('hidden');
+});
+
+// Delete object
+document.getElementById('delete-object').addEventListener('click', async () => {
+  if (!currentObject) return;
+
+  const confirmed = await handleDelete({
+    resourceType: 'Objeto',
+    resourceName: currentObject,
+    endpoint: `/api/s3/buckets/${encodeURIComponent(bucketName)}/objects/${encodeURIComponent(currentObject)}`,
+    method: 'DELETE'
+  });
+
+  if (confirmed) {
+    document.getElementById('object-modal').classList.add('hidden');
+    loadObjects(currentPrefix);
+  }
+});
+
+// Upload form
+document.getElementById('upload-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const key = form.key.value.trim();
+  const content = form.content.value;
+  const contentType = form.content_type.value || 'text/plain';
+
+  if (!key) {
+    showToast('Informe o caminho do arquivo', 'error');
+    return;
+  }
+
+  try {
+    await request(`/api/s3/buckets/${encodeURIComponent(bucketName)}/objects`, {
+      method: 'POST',
+      body: JSON.stringify({ key, content, content_type: contentType })
+    });
+
+    showToast('Objeto enviado com sucesso');
+    form.reset();
+    loadObjects(currentPrefix);
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+});
+
+// Delete object button
+document.addEventListener('click', async (e) => {
+  const deleteBtn = e.target.closest('[data-delete="object"]');
+  if (!deleteBtn) return;
+
+  e.preventDefault();
+  const key = deleteBtn.dataset.key;
+
+  const confirmed = await handleDelete({
+    resourceType: 'Objeto',
+    resourceName: key,
+    endpoint: `/api/s3/buckets/${encodeURIComponent(bucketName)}/objects/${encodeURIComponent(key)}`,
+    method: 'DELETE'
+  });
+
+  if (confirmed) {
+    loadObjects(currentPrefix);
+  }
+});
+
+// Load policy
+async function loadPolicy() {
+  try {
+    const data = await request(`/api/s3/buckets/${encodeURIComponent(bucketName)}/policy`);
+    const editor = document.getElementById('policy-editor');
+    if (data.policy) {
+      editor.value = JSON.stringify(JSON.parse(data.policy), null, 2);
+    } else {
+      editor.value = '';
+    }
+  } catch (error) {
+    console.error('Error loading policy:', error);
+  }
+}
+
+// Save policy
+document.getElementById('policy-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const policy = document.getElementById('policy-editor').value;
+
+  try {
+    // Validate JSON
+    if (policy) JSON.parse(policy);
+
+    await request(`/api/s3/buckets/${encodeURIComponent(bucketName)}/policy`, {
+      method: 'PUT',
+      body: JSON.stringify({ policy })
+    });
+
+    showToast('Policy salva com sucesso');
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+});
+
+// Delete policy
+document.getElementById('delete-policy').addEventListener('click', async () => {
+  const confirmed = await handleDelete({
+    resourceType: 'Bucket Policy',
+    resourceName: bucketName,
+    endpoint: `/api/s3/buckets/${encodeURIComponent(bucketName)}/policy`,
+    method: 'DELETE'
+  });
+
+  if (confirmed) {
+    document.getElementById('policy-editor').value = '';
+  }
+});
+
+// Delete bucket
+document.getElementById('delete-bucket').addEventListener('click', async () => {
+  const confirmed = await handleDelete({
+    resourceType: 'Bucket',
+    resourceName: bucketName,
+    endpoint: `/api/s3/buckets/${encodeURIComponent(bucketName)}`,
+    method: 'DELETE'
+  });
+
+  if (confirmed) {
+    window.location.href = `${basePath}/services/s3`;
+  }
+});
+
+// Initial load
+loadObjects();
+loadPolicy();
+</script>
+{% endblock %}

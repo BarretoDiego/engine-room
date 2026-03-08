@@ -50,6 +50,7 @@ const serviceIcons = {
   n8n: "hl-n8n",
   "open-webui": "hl-open-webui",
   comfyui: "hl-comfyui",
+  convex: "fas fa-server",
   "whisper-asr": "fas fa-microphone",
   "openai-edge-tts": "fas fa-volume-up",
   ollama: "hl-ollama",

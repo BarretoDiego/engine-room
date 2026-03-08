@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block title %}S3 Buckets - LocalStack Console{% endblock %}
+
+{% block page_title %}S3 Buckets{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Create Bucket Form -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Criar Bucket</h2>
+    </div>
+    <div class="card-body">
+      <form id="create-bucket-form" class="flex gap-3">
+        <input type="text" name="name" class="input flex-1" placeholder="nome-do-bucket" required pattern="[a-z0-9][a-z0-9.-]*[a-z0-9]" title="Apenas letras minúsculas, números, pontos e hífens">
+        <button type="submit" class="btn-primary">Criar Bucket</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Buckets List -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Buckets</h2>
+      <span id="bucket-count" class="panel-count">0</span>
+    </div>
+    <div class="card-body" id="buckets-list">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando buckets...</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const { apiUrl, request, showToast, handleDelete, formatTimestamp, escapeHtml, showEmpty, showError } = window.LocalStackAdmin;
+
+// Load buckets
+async function loadBuckets() {
+  const container = document.getElementById('buckets-list');
+
+  try {
+    const data = await request('/api/s3/buckets');
+
+    if (!data || data.error) {
+      showError(container, data?.error || 'Erro ao carregar buckets');
+      return;
+    }
+
+    const buckets = data.items || [];
+    document.getElementById('bucket-count').textContent = buckets.length;
+
+    if (buckets.length === 0) {
+      showEmpty(container, 'Nenhum bucket encontrado. Crie um bucket acima.');
+      return;
+    }
+
+    container.innerHTML = buckets.map(bucket => `
+      <div class="resource-item">
+        <div class="flex items-center gap-3">
+          <svg class="w-6 h-6 text-brand flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"></path>
+          </svg>
+          <div>
+            <a href="${basePath}/services/s3/${encodeURIComponent(bucket.name)}" class="resource-title text-brand hover:underline">${escapeHtml(bucket.name)}</a>
+            <p class="resource-copy">Criado em ${formatTimestamp(bucket.created)}</p>
+          </div>
+        </div>
+        <div class="item-actions">
+          <button class="btn-danger" data-delete="bucket" data-name="${escapeHtml(bucket.name)}" data-endpoint="/api/s3/buckets/${encodeURIComponent(bucket.name)}">Excluir</button>
+        </div>
+      </div>
+    `).join('');
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+// Create bucket
+document.getElementById('create-bucket-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const name = form.name.value.trim();
+
+  if (!name) return;
+
+  try {
+    await request('/api/s3/buckets', {
+      method: 'POST',
+      body: JSON.stringify({ name })
+    });
+
+    showToast('Bucket criado com sucesso');
+    form.reset();
+    loadBuckets();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+});
+
+// Delete bucket
+document.addEventListener('click', async (e) => {
+  const deleteBtn = e.target.closest('[data-delete="bucket"]');
+  if (!deleteBtn) return;
+
+  e.preventDefault();
+
+  const confirmed = await handleDelete({
+    resourceType: 'Bucket',
+    resourceName: deleteBtn.dataset.name,
+    endpoint: deleteBtn.dataset.endpoint,
+    method: 'DELETE'
+  });
+
+  if (confirmed) {
+    loadBuckets();
+  }
+});
+
+// Initial load
+loadBuckets();
+</script>
+{% endblock %}

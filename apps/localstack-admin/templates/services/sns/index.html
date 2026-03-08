@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+
+{% block title %}SNS Topics - LocalStack Console{% endblock %}
+
+{% block page_title %}SNS Topics{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Create Topic Form -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Criar Topico</h2>
+    </div>
+    <div class="card-body">
+      <form id="create-topic-form" class="flex gap-3">
+        <input type="text" name="name" class="input flex-1" placeholder="nome-do-topico" required pattern="[a-zA-Z0-9_-]+" title="Apenas letras, numeros, hifen e underscore">
+        <button type="submit" class="btn-primary">Criar Topico</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Topics List -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Topicos</h2>
+      <span id="topic-count" class="panel-count">0</span>
+    </div>
+    <div class="card-body" id="topics-list">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando topicos...</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const { apiUrl, request, showToast, handleDelete, escapeHtml, showEmpty, showError, formatTimestamp, syntaxHighlightJson } = window.LocalStackAdmin;
+
+let topics = [];
+
+async function loadTopics() {
+  const container = document.getElementById('topics-list');
+
+  try {
+    const data = await request('/api/sns/topics');
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    topics = data.items || data || [];
+    document.getElementById('topic-count').textContent = topics.length;
+
+    if (topics.length === 0) {
+      showEmpty(container, 'Nenhum topico encontrado. Crie um topico acima.');
+      return;
+    }
+
+    container.innerHTML = topics.map(topic => `
+      <div class="resource-item">
+        <div class="flex items-center gap-3">
+          <svg class="w-6 h-6 text-brand flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path>
+          </svg>
+          <div>
+            <p class="resource-title">${escapeHtml(topic.name)}</p>
+            <p class="resource-copy">${escapeHtml(topic.arn)}</p>
+          </div>
+        </div>
+        <div class="item-actions">
+          <button class="btn-secondary btn-sm" onclick="showPublishModal('${escapeHtml(topic.arn)}')">Publicar</button>
+          <button class="btn-danger btn-sm" data-delete="topic" data-arn="${escapeHtml(topic.arn)}">Excluir</button>
+        </div>
+      </div>
+    `).join('');
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+// Create topic
+document.getElementById('create-topic-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const name = form.name.value.trim();
+
+  if (!name) return;
+
+  try {
+    await request('/api/sns/topics', {
+      method: 'POST',
+      body: JSON.stringify({ name })
+    });
+
+    showToast('Topico criado com sucesso');
+    form.reset();
+    loadTopics();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+});
+
+// Delete topic
+document.addEventListener('click', async (e) => {
+  const deleteBtn = e.target.closest('[data-delete="topic"]');
+  if (!deleteBtn) return;
+
+  e.preventDefault();
+
+  const confirmed = await handleDelete({
+    resourceType: 'Topico',
+    resourceName: deleteBtn.dataset.arn.split(':').pop(),
+    endpoint: '/api/sns/topics',
+    method: 'DELETE',
+    body: { arn: deleteBtn.dataset.arn }
+  });
+
+  if (confirmed) {
+    loadTopics();
+  }
+});
+
+// Publish modal
+function showPublishModal(topicArn) {
+  const topic = topics.find(t => t.arn === topicArn);
+  const modal = document.createElement('div');
+  modal.className = 'modal-backdrop';
+  modal.innerHTML = `
+    <div class="modal max-w-2xl">
+      <div class="modal-header">
+        <h2 class="panel-title">Publicar Mensagem</h2>
+        <button class="btn-ghost btn-icon modal-close">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+      <form id="publish-form" class="modal-body space-y-4">
+        <input type="hidden" name="arn" value="${escapeHtml(topicArn)}">
+        <div>
+          <label class="label">Topico</label>
+          <input type="text" class="input" value="${escapeHtml(topic?.name || '')}" disabled>
+        </div>
+        <div>
+          <label class="label">Assunto (opcional)</label>
+          <input type="text" name="subject" class="input" placeholder="Assunto da mensagem">
+        </div>
+        <div>
+          <label class="label">Mensagem</label>
+          <textarea name="message" class="textarea font-mono text-sm" rows="8" placeholder='{"message": "Hello World"}' required></textarea>
+        </div>
+      </form>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary modal-close">Cancelar</button>
+        <button type="button" class="btn-primary" id="publish-btn">Publicar</button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('modal-container').appendChild(modal);
+
+  modal.querySelectorAll('.modal-close').forEach(btn => {
+    btn.addEventListener('click', () => modal.remove());
+  });
+
+  document.getElementById('publish-btn').addEventListener('click', async () => {
+    const form = document.getElementById('publish-form');
+    const arn = form.arn.value;
+    const subject = form.subject.value.trim();
+    const message = form.message.value;
+
+    try {
+      await request(`/api/sns/topics/${encodeURIComponent(encodeURIComponent(arn))}/publish`, {
+        method: 'POST',
+        body: JSON.stringify({ message, subject })
+      });
+
+      showToast('Mensagem publicada com sucesso');
+      modal.remove();
+    } catch (error) {
+      showToast(error.message, 'error');
+    }
+  });
+}
+
+// Initial load
+loadTopics();
+</script>
+{% endblock %}

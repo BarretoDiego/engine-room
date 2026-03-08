@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+
+{% block title %}CloudWatch Logs - LocalStack Console{% endblock %}
+
+{% block page_title %}CloudWatch Logs{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Log Groups List -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Log Groups</h2>
+      <span id="group-count" class="panel-count">0</span>
+    </div>
+    <div class="card-body" id="log-groups-list">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando log groups...</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Log Streams Modal -->
+<div id="streams-modal" class="modal-backdrop hidden">
+  <div class="modal max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+    <div class="modal-header">
+      <h2 class="panel-title" id="modal-group-name">-</h2>
+      <button class="btn-ghost btn-icon modal-close">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body overflow-auto" id="streams-list">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando streams...</span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary modal-close">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Log Events Modal -->
+<div id="events-modal" class="modal-backdrop hidden">
+  <div class="modal max-w-5xl max-h-[90vh] overflow-hidden flex flex-col">
+    <div class="modal-header">
+      <h2 class="panel-title" id="modal-stream-name">-</h2>
+      <button class="btn-ghost btn-icon modal-close">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body overflow-auto" id="events-list">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando eventos...</span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary modal-close">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const { apiUrl, request, showToast, escapeHtml, showEmpty, showError, formatTimestamp } = window.LocalStackAdmin;
+let currentGroupName = '';
+
+async function loadLogGroups() {
+  const container = document.getElementById('log-groups-list');
+
+  try {
+    const data = await request('/api/cloudwatch/logs/groups');
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    const groups = data.items || data || [];
+    document.getElementById('group-count').textContent = groups.length;
+
+    if (groups.length === 0) {
+      showEmpty(container, 'Nenhum log group encontrado.');
+      return;
+    }
+
+    container.innerHTML = groups.map(group => `
+      <div class="resource-item">
+        <div class="flex items-center gap-3">
+          <svg class="w-6 h-6 text-brand flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+          </svg>
+          <div>
+            <button class="resource-title text-left hover:text-brand" onclick="showStreams('${escapeHtml(group.name)}')">${escapeHtml(group.name)}</button>
+            <p class="resource-copy">${group.stored_bytes || 0} bytes · Retention: ${group.retention_days || 'Never expire'}</p>
+          </div>
+        </div>
+      </div>
+    `).join('');
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+async function showStreams(groupName) {
+  currentGroupName = groupName;
+  const modal = document.getElementById('streams-modal');
+  const container = document.getElementById('streams-list');
+
+  document.getElementById('modal-group-name').textContent = groupName;
+  modal.classList.remove('hidden');
+
+  try {
+    const data = await request(`/api/cloudwatch/logs/groups/${encodeURIComponent(groupName)}/streams`);
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    const streams = data.items || data || [];
+
+    if (streams.length === 0) {
+      showEmpty(container, 'Nenhum log stream encontrado.');
+      return;
+    }
+
+    container.innerHTML = streams.map(stream => `
+      <div class="resource-item">
+        <div class="flex items-center gap-3">
+          <svg class="w-5 h-5 text-muted flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"></path>
+          </svg>
+          <div>
+            <button class="resource-title text-left hover:text-brand text-sm" onclick="showEvents('${escapeHtml(stream.name)}')">${escapeHtml(stream.name)}</button>
+            <p class="resource-copy text-xs">${stream.stored_bytes || 0} bytes</p>
+          </div>
+        </div>
+      </div>
+    `).join('');
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+async function showEvents(streamName) {
+  const modal = document.getElementById('events-modal');
+  const container = document.getElementById('events-list');
+
+  document.getElementById('modal-stream-name').textContent = streamName;
+  document.getElementById('streams-modal').classList.add('hidden');
+  modal.classList.remove('hidden');
+
+  try {
+    const data = await request(`/api/cloudwatch/logs/groups/${encodeURIComponent(currentGroupName)}/events?stream=${encodeURIComponent(streamName)}`);
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    const events = data.items || data.events || data || [];
+
+    if (events.length === 0) {
+      showEmpty(container, 'Nenhum evento encontrado.');
+      return;
+    }
+
+    container.innerHTML = events.map(event => `
+      <div class="border-b border-line pb-3 mb-3 last:border-b-0">
+        <div class="flex items-center gap-2 mb-1">
+          <span class="text-xs text-muted font-mono">${formatTimestamp(event.timestamp)}</span>
+        </div>
+        <pre class="text-sm font-mono whitespace-pre-wrap break-words bg-ink/5 p-2 rounded">${escapeHtml(event.message || '')}</pre>
+      </div>
+    `).join('');
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+// Close modals
+document.querySelectorAll('.modal-close').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.getElementById('streams-modal').classList.add('hidden');
+    document.getElementById('events-modal').classList.add('hidden');
+  });
+});
+
+// Initial load
+loadLogGroups();
+</script>
+{% endblock %}

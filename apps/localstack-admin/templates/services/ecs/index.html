@@ -1,0 +1,628 @@
+{% extends "base.html" %}
+
+{% block title %}ECS - LocalStack Console{% endblock %}
+
+{% block page_title %}Elastic Container Service{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Clusters -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Clusters</h2>
+      <div class="flex items-center gap-3">
+        <span id="cluster-count" class="panel-count">0</span>
+        <button class="btn-secondary btn-sm" onclick="showCreateClusterModal()">
+          <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+          </svg>
+          Novo Cluster
+        </button>
+      </div>
+    </div>
+    <div class="card-body" id="clusters-list">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando clusters...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Task Definitions -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Task Definitions</h2>
+      <div class="flex items-center gap-3">
+        <span id="taskdef-count" class="panel-count">0</span>
+        <button class="btn-secondary btn-sm" onclick="showCreateTaskDefModal()">
+          <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+          </svg>
+          Nova Task Def
+        </button>
+      </div>
+    </div>
+    <div class="card-body" id="taskdefs-list">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando task definitions...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Run Task -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Executar Task</h2>
+    </div>
+    <div class="card-body">
+      <div class="grid gap-4">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="label">Cluster</label>
+            <select id="run-cluster" class="select">
+              <option value="">Selecione um cluster</option>
+            </select>
+          </div>
+          <div>
+            <label class="label">Task Definition</label>
+            <select id="run-taskdef" class="select">
+              <option value="">Selecione uma task definition</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="label">Count</label>
+            <input type="number" id="run-count" class="input" value="1" min="1">
+          </div>
+          <div>
+            <label class="label">Launch Type</label>
+            <select id="run-launch-type" class="select">
+              <option value="EC2">EC2</option>
+              <option value="FARGATE">Fargate</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex justify-end">
+          <button class="btn-primary" onclick="runTask()">
+            <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            </svg>
+            Executar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Create Cluster Modal -->
+<div id="create-cluster-modal" class="modal-backdrop hidden">
+  <div class="modal max-w-md">
+    <div class="modal-header">
+      <h2 class="panel-title">Criar Cluster</h2>
+      <button class="btn-ghost btn-icon modal-close">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <form id="create-cluster-form" onsubmit="createCluster(event)">
+      <div class="modal-body space-y-4">
+        <div>
+          <label class="label">Nome do Cluster</label>
+          <input type="text" id="new-cluster-name" class="input" required placeholder="my-cluster">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary modal-close">Cancelar</button>
+        <button type="submit" class="btn-primary">Criar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Create Task Definition Modal -->
+<div id="create-taskdef-modal" class="modal-backdrop hidden">
+  <div class="modal max-w-2xl max-h-[90vh] overflow-y-auto">
+    <div class="modal-header">
+      <h2 class="panel-title">Criar Task Definition</h2>
+      <button class="btn-ghost btn-icon modal-close">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <form id="create-taskdef-form" onsubmit="createTaskDef(event)">
+      <div class="modal-body space-y-4">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="label">Family</label>
+            <input type="text" id="new-taskdef-family" class="input" required placeholder="my-task">
+          </div>
+          <div>
+            <label class="label">Network Mode</label>
+            <select id="new-taskdef-network" class="select">
+              <option value="bridge">bridge</option>
+              <option value="host">host</option>
+              <option value="awsvpc">awsvpc</option>
+              <option value="none">none</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="label">CPU</label>
+            <input type="text" id="new-taskdef-cpu" class="input" value="256" placeholder="256">
+          </div>
+          <div>
+            <label class="label">Memory</label>
+            <input type="text" id="new-taskdef-memory" class="input" value="512" placeholder="512">
+          </div>
+        </div>
+        <div>
+          <label class="label">Container Definitions (JSON)</label>
+          <textarea id="new-taskdef-containers" class="textarea font-mono" rows="8" placeholder='[
+  {
+    "name": "my-container",
+    "image": "nginx:latest",
+    "essential": true,
+    "portMappings": [{"containerPort": 80}]
+  }
+]'></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary modal-close">Cancelar</button>
+        <button type="submit" class="btn-primary">Criar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Cluster Detail Modal -->
+<div id="cluster-modal" class="modal-backdrop hidden">
+  <div class="modal max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+    <div class="modal-header">
+      <h2 class="panel-title" id="modal-cluster-name">-</h2>
+      <button class="btn-ghost btn-icon modal-close">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body overflow-auto" id="cluster-detail">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando cluster...</span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary modal-close">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Task Definition Detail Modal -->
+<div id="taskdef-modal" class="modal-backdrop hidden">
+  <div class="modal max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+    <div class="modal-header">
+      <h2 class="panel-title" id="modal-taskdef-name">-</h2>
+      <button class="btn-ghost btn-icon modal-close">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body overflow-auto" id="taskdef-detail">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando task definition...</span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary modal-close">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const { apiUrl, request, showToast, escapeHtml, showEmpty, showError, formatTimestamp } = window.LocalStackAdmin;
+let clusters = [];
+let taskDefs = [];
+
+async function loadClusters() {
+  const container = document.getElementById('clusters-list');
+
+  try {
+    const data = await request('/api/ecs/clusters');
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    clusters = data.items || data || [];
+    document.getElementById('cluster-count').textContent = clusters.length;
+
+    // Populate cluster selects
+    const clusterSelect = document.getElementById('run-cluster');
+    clusterSelect.innerHTML = '<option value="">Selecione um cluster</option>' +
+      clusters.map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('');
+
+    if (clusters.length === 0) {
+      showEmpty(container, 'Nenhum cluster encontrado.');
+      return;
+    }
+
+    container.innerHTML = clusters.map(cluster => `
+      <div class="resource-item">
+        <div class="flex items-center gap-3">
+          <svg class="w-6 h-6 text-brand flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
+          </svg>
+          <div>
+            <button class="resource-title text-left hover:text-brand" onclick="showClusterDetail('${escapeHtml(cluster.name)}')">${escapeHtml(cluster.name)}</button>
+            <p class="resource-copy text-xs font-mono truncate">${escapeHtml(cluster.arn)}</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button class="btn-danger btn-sm" onclick="deleteCluster('${escapeHtml(cluster.name)}')">Deletar</button>
+        </div>
+      </div>
+    `).join('');
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+async function loadTaskDefs() {
+  const container = document.getElementById('taskdefs-list');
+
+  try {
+    const data = await request('/api/ecs/task-definitions');
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    taskDefs = data.items || data || [];
+    document.getElementById('taskdef-count').textContent = taskDefs.length;
+
+    // Populate task def select
+    const taskdefSelect = document.getElementById('run-taskdef');
+    taskdefSelect.innerHTML = '<option value="">Selecione uma task definition</option>' +
+      taskDefs.map(t => `<option value="${escapeHtml(t.arn)}">${escapeHtml(t.family)}:${t.revision}</option>`).join('');
+
+    if (taskDefs.length === 0) {
+      showEmpty(container, 'Nenhuma task definition encontrada.');
+      return;
+    }
+
+    container.innerHTML = taskDefs.map(td => `
+      <div class="resource-item">
+        <div class="flex items-center gap-3">
+          <svg class="w-6 h-6 text-brand flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+          </svg>
+          <div>
+            <button class="resource-title text-left hover:text-brand" onclick="showTaskDefDetail('${escapeHtml(td.arn)}')">${escapeHtml(td.family)}:${td.revision}</button>
+            <p class="resource-copy text-xs font-mono truncate">${escapeHtml(td.arn)}</p>
+          </div>
+        </div>
+      </div>
+    `).join('');
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+function showCreateClusterModal() {
+  document.getElementById('create-cluster-form').reset();
+  document.getElementById('create-cluster-modal').classList.remove('hidden');
+}
+
+function showCreateTaskDefModal() {
+  document.getElementById('create-taskdef-form').reset();
+  document.getElementById('new-taskdef-containers').value = '[\n  {\n    "name": "my-container",\n    "image": "nginx:latest",\n    "essential": true,\n    "portMappings": [{"containerPort": 80}]\n  }\n]';
+  document.getElementById('create-taskdef-modal').classList.remove('hidden');
+}
+
+async function createCluster(e) {
+  e.preventDefault();
+  const name = document.getElementById('new-cluster-name').value;
+
+  try {
+    const result = await request('/api/ecs/clusters', {
+      method: 'POST',
+      body: JSON.stringify({ name })
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Cluster criado com sucesso!', 'success');
+    document.getElementById('create-cluster-modal').classList.add('hidden');
+    loadClusters();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function createTaskDef(e) {
+  e.preventDefault();
+
+  const family = document.getElementById('new-taskdef-family').value;
+  const networkMode = document.getElementById('new-taskdef-network').value;
+  const cpu = document.getElementById('new-taskdef-cpu').value;
+  const memory = document.getElementById('new-taskdef-memory').value;
+  const containersStr = document.getElementById('new-taskdef-containers').value;
+
+  let containers;
+  try {
+    containers = JSON.parse(containersStr);
+  } catch {
+    showToast('Container definitions deve ser um JSON valido', 'error');
+    return;
+  }
+
+  try {
+    const result = await request('/api/ecs/task-definitions', {
+      method: 'POST',
+      body: JSON.stringify({
+        family,
+        network_mode: networkMode,
+        cpu,
+        memory,
+        container_definitions: containers
+      })
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Task definition criada com sucesso!', 'success');
+    document.getElementById('create-taskdef-modal').classList.add('hidden');
+    loadTaskDefs();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function deleteCluster(name) {
+  if (!confirm(`Deletar cluster "${name}"?`)) return;
+
+  try {
+    const result = await request(`/api/ecs/clusters/${encodeURIComponent(name)}`, {
+      method: 'DELETE'
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Cluster deletado!', 'success');
+    loadClusters();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function showClusterDetail(name) {
+  const modal = document.getElementById('cluster-modal');
+  const container = document.getElementById('cluster-detail');
+
+  document.getElementById('modal-cluster-name').textContent = name;
+  modal.classList.remove('hidden');
+
+  try {
+    const clusterData = await request(`/api/ecs/clusters/${encodeURIComponent(name)}`);
+
+    if (clusterData.error) {
+      showError(container, clusterData.error);
+      return;
+    }
+
+    const cluster = (clusterData.items || clusterData)[0];
+    if (!cluster) {
+      showError(container, 'Cluster nao encontrado');
+      return;
+    }
+
+    // Load services and tasks
+    const [servicesData, tasksData] = await Promise.all([
+      request(`/api/ecs/clusters/${encodeURIComponent(name)}/services`),
+      request(`/api/ecs/clusters/${encodeURIComponent(name)}/tasks`)
+    ]);
+
+    const services = servicesData.items || servicesData || [];
+    const taskArns = tasksData.items || tasksData || [];
+
+    container.innerHTML = `
+      <div class="space-y-6">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <p class="text-sm text-muted">Status</p>
+            <span class="badge badge-sm ${cluster.status === 'ACTIVE' ? 'badge-success' : 'badge-warning'}">${cluster.status}</span>
+          </div>
+          <div>
+            <p class="text-sm text-muted">Container Instances</p>
+            <p class="font-mono text-lg">${cluster.registered_container_instances || 0}</p>
+          </div>
+          <div>
+            <p class="text-sm text-muted">Running Tasks</p>
+            <p class="font-mono text-lg text-green-600">${cluster.running_tasks || 0}</p>
+          </div>
+          <div>
+            <p class="text-sm text-muted">Pending Tasks</p>
+            <p class="font-mono text-lg text-yellow-600">${cluster.pending_tasks || 0}</p>
+          </div>
+          <div>
+            <p class="text-sm text-muted">Active Services</p>
+            <p class="font-mono text-lg">${cluster.active_services || 0}</p>
+          </div>
+        </div>
+
+        <div>
+          <p class="text-sm text-muted mb-2">Services (${services.length})</p>
+          ${services.length === 0
+            ? '<p class="text-sm text-muted">Nenhum service ativo.</p>'
+            : services.map(s => `
+              <div class="resource-item mb-2">
+                <div>
+                  <p class="font-mono text-sm font-bold">${escapeHtml(s.name)}</p>
+                  <p class="text-xs text-muted">${s.running_count}/${s.desired_count} running</p>
+                </div>
+                <span class="badge badge-sm ${s.status === 'ACTIVE' ? 'badge-success' : ''}">${s.status}</span>
+              </div>
+            `).join('')
+          }
+        </div>
+
+        <div>
+          <p class="text-sm text-muted mb-2">Tasks (${taskArns.length})</p>
+          ${taskArns.length === 0
+            ? '<p class="text-sm text-muted">Nenhuma task em execucao.</p>'
+            : '<p class="text-xs font-mono text-muted">' + taskArns.slice(0, 5).map(t => escapeHtml(t.split('/').pop())).join('<br>') + '</p>'
+          }
+        </div>
+
+        <div>
+          <p class="text-sm text-muted mb-1">ARN</p>
+          <p class="font-mono text-xs break-all">${escapeHtml(cluster.arn)}</p>
+        </div>
+      </div>
+    `;
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+async function showTaskDefDetail(arn) {
+  const modal = document.getElementById('taskdef-modal');
+  const container = document.getElementById('taskdef-detail');
+
+  const family = arn.split('/').pop().split(':')[0];
+  document.getElementById('modal-taskdef-name').textContent = family;
+  modal.classList.remove('hidden');
+
+  try {
+    const data = await request(`/api/ecs/task-definitions/${encodeURIComponent(arn)}`);
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    const containers = data.container_definitions || [];
+
+    container.innerHTML = `
+      <div class="space-y-6">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <p class="text-sm text-muted">Family</p>
+            <p class="text-sm font-mono">${escapeHtml(data.family)}</p>
+          </div>
+          <div>
+            <p class="text-sm text-muted">Revision</p>
+            <p class="font-mono text-lg">${data.revision}</p>
+          </div>
+          <div>
+            <p class="text-sm text-muted">Network Mode</p>
+            <p class="text-sm font-mono">${escapeHtml(data.network_mode)}</p>
+          </div>
+          <div>
+            <p class="text-sm text-muted">CPU / Memory</p>
+            <p class="text-sm font-mono">${escapeHtml(data.cpu)} / ${escapeHtml(data.memory)}</p>
+          </div>
+          <div>
+            <p class="text-sm text-muted">Status</p>
+            <span class="badge badge-sm ${data.status === 'ACTIVE' ? 'badge-success' : ''}">${data.status}</span>
+          </div>
+          <div>
+            <p class="text-sm text-muted">Compatibilities</p>
+            <p class="text-sm">${(data.requires_compatibilities || []).join(', ')}</p>
+          </div>
+        </div>
+
+        <div>
+          <p class="text-sm text-muted mb-2">Containers (${containers.length})</p>
+          ${containers.map(c => `
+            <div class="resource-item mb-2">
+              <div>
+                <p class="font-mono text-sm font-bold">${escapeHtml(c.name)}</p>
+                <p class="text-xs text-muted">${escapeHtml(c.image)}</p>
+                <p class="text-xs text-muted">CPU: ${c.cpu || '-'} / Memory: ${c.memory || c.memory_reservation || '-'}</p>
+              </div>
+              <span class="badge badge-sm ${c.essential ? 'badge-success' : ''}">${c.essential ? 'essential' : 'optional'}</span>
+            </div>
+          `).join('')}
+        </div>
+
+        <div>
+          <p class="text-sm text-muted mb-1">ARN</p>
+          <p class="font-mono text-xs break-all">${escapeHtml(data.arn)}</p>
+        </div>
+      </div>
+    `;
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+async function runTask() {
+  const cluster = document.getElementById('run-cluster').value;
+  const taskDef = document.getElementById('run-taskdef').value;
+  const count = parseInt(document.getElementById('run-count').value) || 1;
+  const launchType = document.getElementById('run-launch-type').value;
+
+  if (!cluster || !taskDef) {
+    showToast('Selecione um cluster e uma task definition', 'error');
+    return;
+  }
+
+  try {
+    const result = await request(`/api/ecs/clusters/${encodeURIComponent(cluster)}/tasks`, {
+      method: 'POST',
+      body: JSON.stringify({
+        task_definition: taskDef,
+        count,
+        launch_type: launchType
+      })
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast(`${result.tasks?.length || count} task(s) iniciada(s)!`, 'success');
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+// Close modals
+document.querySelectorAll('.modal-close').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.add('hidden'));
+  });
+});
+
+// Initial load
+loadClusters();
+loadTaskDefs();
+</script>
+{% endblock %}

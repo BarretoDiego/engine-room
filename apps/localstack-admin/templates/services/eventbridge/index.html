@@ -1,0 +1,766 @@
+{% extends "base.html" %}
+
+{% block title %}EventBridge - LocalStack Console{% endblock %}
+
+{% block page_title %}EventBridge{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Event Buses -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Event Buses</h2>
+      <div class="flex items-center gap-3">
+        <span id="bus-count" class="panel-count">0</span>
+        <button class="btn-secondary btn-sm" onclick="showCreateBusModal()">
+          <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+          </svg>
+          Novo Bus
+        </button>
+      </div>
+    </div>
+    <div class="card-body" id="buses-list">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando event buses...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rules -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Rules</h2>
+      <div class="flex items-center gap-3">
+        <span id="rule-count" class="panel-count">0</span>
+        <button class="btn-secondary btn-sm" onclick="showCreateRuleModal()">
+          <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+          </svg>
+          Nova Rule
+        </button>
+      </div>
+    </div>
+    <div class="card-body" id="rules-list">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando rules...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Send Event -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Enviar Evento de Teste</h2>
+    </div>
+    <div class="card-body">
+      <div class="grid gap-4">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="label">Event Bus</label>
+            <select id="event-bus" class="select">
+              <option value="">default</option>
+            </select>
+          </div>
+          <div>
+            <label class="label">Source</label>
+            <input type="text" id="event-source" class="input" placeholder="my.app.events">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="label">Detail Type</label>
+            <input type="text" id="event-detail-type" class="input" placeholder="user.created">
+          </div>
+          <div>
+            <label class="label">Resources (opcional, JSON array)</label>
+            <input type="text" id="event-resources" class="input" placeholder='["arn:aws:..."]'>
+          </div>
+        </div>
+        <div>
+          <label class="label">Detail (JSON)</label>
+          <textarea id="event-detail" class="textarea font-mono" rows="4" placeholder='{"userId": "123", "action": "signup"}'></textarea>
+        </div>
+        <div class="flex justify-end">
+          <button class="btn-primary" onclick="sendEvent()">
+            <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path>
+            </svg>
+            Enviar Evento
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Create Event Bus Modal -->
+<div id="create-bus-modal" class="modal-backdrop hidden">
+  <div class="modal max-w-md">
+    <div class="modal-header">
+      <h2 class="panel-title">Criar Event Bus</h2>
+      <button class="btn-ghost btn-icon modal-close">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <form id="create-bus-form" onsubmit="createBus(event)">
+      <div class="modal-body space-y-4">
+        <div>
+          <label class="label">Nome do Bus</label>
+          <input type="text" id="new-bus-name" class="input" required placeholder="meu-event-bus">
+        </div>
+        <div>
+          <label class="label">Event Source Name (opcional)</label>
+          <input type="text" id="new-bus-source" class="input" placeholder="aws.partner/example">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary modal-close">Cancelar</button>
+        <button type="submit" class="btn-primary">Criar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Create Rule Modal -->
+<div id="create-rule-modal" class="modal-backdrop hidden">
+  <div class="modal max-w-2xl">
+    <div class="modal-header">
+      <h2 class="panel-title">Criar Rule</h2>
+      <button class="btn-ghost btn-icon modal-close">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <form id="create-rule-form" onsubmit="createRule(event)">
+      <div class="modal-body space-y-4">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="label">Nome da Rule</label>
+            <input type="text" id="new-rule-name" class="input" required placeholder="minha-rule">
+          </div>
+          <div>
+            <label class="label">Event Bus</label>
+            <select id="new-rule-bus" class="select">
+              <option value="">default</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="label">Descricao</label>
+          <input type="text" id="new-rule-description" class="input" placeholder="Descricao da rule">
+        </div>
+        <div>
+          <label class="label">Tipo de Trigger</label>
+          <div class="tabs mt-2">
+            <button type="button" class="tab tab-active" onclick="setRuleType('pattern')" id="tab-pattern">Event Pattern</button>
+            <button type="button" class="tab" onclick="setRuleType('schedule')" id="tab-schedule">Schedule</button>
+          </div>
+        </div>
+        <div id="pattern-input">
+          <label class="label">Event Pattern (JSON)</label>
+          <textarea id="new-rule-pattern" class="textarea font-mono" rows="6" placeholder='{
+  "source": ["aws.ec2"],
+  "detail-type": ["EC2 Instance State-change Notification"],
+  "detail": {
+    "state": ["running"]
+  }
+}'></textarea>
+        </div>
+        <div id="schedule-input" class="hidden">
+          <label class="label">Schedule Expression</label>
+          <input type="text" id="new-rule-schedule" class="input" placeholder="rate(5 minutes) ou cron(0 10 * * ? *)">
+          <p class="text-xs text-muted mt-1">Use rate() para intervalos ou cron() para expressoes cron</p>
+        </div>
+        <div>
+          <label class="label">State</label>
+          <select id="new-rule-state" class="select">
+            <option value="ENABLED">Enabled</option>
+            <option value="DISABLED">Disabled</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary modal-close">Cancelar</button>
+        <button type="submit" class="btn-primary">Criar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Rule Detail Modal -->
+<div id="rule-modal" class="modal-backdrop hidden">
+  <div class="modal max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+    <div class="modal-header">
+      <h2 class="panel-title" id="modal-rule-name">-</h2>
+      <button class="btn-ghost btn-icon modal-close">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body overflow-auto" id="rule-detail">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando rule...</span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary modal-close">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Target Modal -->
+<div id="target-modal" class="modal-backdrop hidden">
+  <div class="modal max-w-lg">
+    <div class="modal-header">
+      <h2 class="panel-title">Adicionar Target</h2>
+      <button class="btn-ghost btn-icon modal-close">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <form id="add-target-form" onsubmit="addTarget(event)">
+      <div class="modal-body space-y-4">
+        <div>
+          <label class="label">Target ID</label>
+          <input type="text" id="target-id" class="input" required placeholder="my-target-1">
+        </div>
+        <div>
+          <label class="label">Target ARN</label>
+          <input type="text" id="target-arn" class="input" required placeholder="arn:aws:sqs:us-east-1:000000000000:my-queue">
+        </div>
+        <div>
+          <label class="label">Role ARN (opcional)</label>
+          <input type="text" id="target-role" class="input" placeholder="arn:aws:iam::000000000000:role/my-role">
+        </div>
+        <div>
+          <label class="label">Input (opcional, JSON)</label>
+          <textarea id="target-input" class="textarea font-mono" rows="3" placeholder='{"key": "value"}'></textarea>
+        </div>
+        <input type="hidden" id="target-rule-name">
+        <input type="hidden" id="target-event-bus">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary modal-close">Cancelar</button>
+        <button type="submit" class="btn-primary">Adicionar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+const { apiUrl, request, showToast, escapeHtml, showEmpty, showError } = window.LocalStackAdmin;
+let currentRuleType = 'pattern';
+let buses = [];
+
+async function loadEventBuses() {
+  const container = document.getElementById('buses-list');
+
+  try {
+    const data = await request('/api/eventbridge/buses');
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    buses = data.items || data || [];
+    document.getElementById('bus-count').textContent = buses.length;
+
+    // Populate bus selects
+    const busSelects = [document.getElementById('event-bus'), document.getElementById('new-rule-bus')];
+    busSelects.forEach(select => {
+      if (select) {
+        select.innerHTML = '<option value="">default</option>' +
+          buses.filter(b => b.name !== 'default').map(b =>
+            `<option value="${escapeHtml(b.name)}">${escapeHtml(b.name)}</option>`
+          ).join('');
+      }
+    });
+
+    if (buses.length === 0) {
+      showEmpty(container, 'Nenhum event bus encontrado.');
+      return;
+    }
+
+    container.innerHTML = buses.map(bus => `
+      <div class="resource-item">
+        <div class="flex items-center gap-3">
+          <svg class="w-6 h-6 text-brand flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+          </svg>
+          <div>
+            <h3 class="resource-title">${escapeHtml(bus.name)}</h3>
+            <p class="resource-copy font-mono text-xs">${escapeHtml(bus.arn)}</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          ${bus.name !== 'default' ? `
+            <button class="btn-danger btn-sm" onclick="deleteBus('${escapeHtml(bus.name)}')">Deletar</button>
+          ` : ''}
+        </div>
+      </div>
+    `).join('');
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+async function loadRules() {
+  const container = document.getElementById('rules-list');
+
+  try {
+    const data = await request('/api/eventbridge/rules');
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    const rules = data.items || data || [];
+    document.getElementById('rule-count').textContent = rules.length;
+
+    if (rules.length === 0) {
+      showEmpty(container, 'Nenhuma rule encontrada.');
+      return;
+    }
+
+    container.innerHTML = rules.map(rule => `
+      <div class="resource-item">
+        <div class="flex items-center gap-3">
+          <svg class="w-6 h-6 ${rule.state === 'ENABLED' ? 'text-brand' : 'text-muted'} flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
+          </svg>
+          <div>
+            <button class="resource-title text-left hover:text-brand" onclick="showRuleDetail('${escapeHtml(rule.name)}', '${escapeHtml(rule.event_bus_name || '')}')">${escapeHtml(rule.name)}</button>
+            <p class="resource-copy">
+              ${rule.schedule_expression ? `Schedule: ${escapeHtml(rule.schedule_expression)}` : 'Event Pattern'}
+              ${rule.description ? ` - ${escapeHtml(rule.description)}` : ''}
+            </p>
+            <p class="resource-copy text-xs">Bus: ${escapeHtml(rule.event_bus_name || 'default')}</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="badge badge-sm ${rule.state === 'ENABLED' ? 'badge-success' : 'badge-warning'}">${rule.state}</span>
+          <button class="btn-ghost btn-sm btn-icon" onclick="toggleRule('${escapeHtml(rule.name)}', '${escapeHtml(rule.event_bus_name || '')}', '${rule.state}')" title="${rule.state === 'ENABLED' ? 'Disable' : 'Enable'}">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              ${rule.state === 'ENABLED'
+                ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>'
+                : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>'
+              }
+            </svg>
+          </button>
+          <button class="btn-danger btn-sm btn-icon" onclick="deleteRule('${escapeHtml(rule.name)}', '${escapeHtml(rule.event_bus_name || '')}')" title="Deletar">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    `).join('');
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+function showCreateBusModal() {
+  document.getElementById('create-bus-form').reset();
+  document.getElementById('create-bus-modal').classList.remove('hidden');
+}
+
+function showCreateRuleModal() {
+  document.getElementById('create-rule-form').reset();
+  setRuleType('pattern');
+  document.getElementById('create-rule-modal').classList.remove('hidden');
+}
+
+function setRuleType(type) {
+  currentRuleType = type;
+  document.getElementById('pattern-input').classList.toggle('hidden', type !== 'pattern');
+  document.getElementById('schedule-input').classList.toggle('hidden', type !== 'schedule');
+  document.getElementById('tab-pattern').classList.toggle('tab-active', type === 'pattern');
+  document.getElementById('tab-schedule').classList.toggle('tab-active', type === 'schedule');
+}
+
+async function createBus(e) {
+  e.preventDefault();
+  const name = document.getElementById('new-bus-name').value;
+  const source = document.getElementById('new-bus-source').value;
+
+  try {
+    const result = await request('/api/eventbridge/buses', {
+      method: 'POST',
+      body: JSON.stringify({ name, event_source_name: source || null })
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Event bus criado com sucesso!', 'success');
+    document.getElementById('create-bus-modal').classList.add('hidden');
+    loadEventBuses();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function createRule(e) {
+  e.preventDefault();
+  const name = document.getElementById('new-rule-name').value;
+  const bus = document.getElementById('new-rule-bus').value;
+  const description = document.getElementById('new-rule-description').value;
+  const state = document.getElementById('new-rule-state').value;
+  const pattern = document.getElementById('new-rule-pattern').value;
+  const schedule = document.getElementById('new-rule-schedule').value;
+
+  const body = {
+    name,
+    state,
+    description,
+    event_bus_name: bus || null,
+  };
+
+  if (currentRuleType === 'pattern' && pattern) {
+    body.event_pattern = pattern;
+  } else if (currentRuleType === 'schedule' && schedule) {
+    body.schedule_expression = schedule;
+  }
+
+  try {
+    const result = await request('/api/eventbridge/rules', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Rule criada com sucesso!', 'success');
+    document.getElementById('create-rule-modal').classList.add('hidden');
+    loadRules();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function deleteBus(name) {
+  if (!confirm(`Deletar event bus "${name}"?`)) return;
+
+  try {
+    const result = await request(`/api/eventbridge/buses/${encodeURIComponent(name)}`, {
+      method: 'DELETE'
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Event bus deletado!', 'success');
+    loadEventBuses();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function deleteRule(name, bus) {
+  if (!confirm(`Deletar rule "${name}"?`)) return;
+
+  const busParam = bus ? `?bus=${encodeURIComponent(bus)}` : '';
+
+  try {
+    const result = await request(`/api/eventbridge/rules/${encodeURIComponent(name)}${busParam}`, {
+      method: 'DELETE'
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Rule deletada!', 'success');
+    loadRules();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function toggleRule(name, bus, currentState) {
+  const action = currentState === 'ENABLED' ? 'disable' : 'enable';
+  const busParam = bus ? `?bus=${encodeURIComponent(bus)}` : '';
+
+  try {
+    const result = await request(`/api/eventbridge/rules/${encodeURIComponent(name)}/${action}${busParam}`, {
+      method: 'POST'
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast(`Rule ${action}d!`, 'success');
+    loadRules();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function showRuleDetail(name, bus) {
+  const modal = document.getElementById('rule-modal');
+  const container = document.getElementById('rule-detail');
+
+  document.getElementById('modal-rule-name').textContent = name;
+  modal.classList.remove('hidden');
+
+  const busParam = bus ? `&bus=${encodeURIComponent(bus)}` : '';
+
+  try {
+    // Load rule details
+    const ruleData = await request(`/api/eventbridge/rules/${encodeURIComponent(name)}?${busParam}`);
+
+    if (ruleData.error) {
+      showError(container, ruleData.error);
+      return;
+    }
+
+    // Load targets
+    const targetsData = await request(`/api/eventbridge/rules/${encodeURIComponent(name)}/targets?${busParam}`);
+    const targets = targetsData.items || targetsData || [];
+
+    let patternHtml = '';
+    if (ruleData.event_pattern) {
+      try {
+        const pattern = JSON.parse(ruleData.event_pattern);
+        patternHtml = `<pre class="text-xs font-mono bg-ink/5 p-3 rounded overflow-auto max-h-48">${escapeHtml(JSON.stringify(pattern, null, 2))}</pre>`;
+      } catch {
+        patternHtml = `<pre class="text-xs font-mono bg-ink/5 p-3 rounded">${escapeHtml(ruleData.event_pattern)}</pre>`;
+      }
+    }
+
+    container.innerHTML = `
+      <div class="space-y-6">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <p class="text-sm text-muted">State</p>
+            <span class="badge badge-sm ${ruleData.state === 'ENABLED' ? 'badge-success' : 'badge-warning'}">${ruleData.state}</span>
+          </div>
+          <div>
+            <p class="text-sm text-muted">Event Bus</p>
+            <p class="font-mono text-sm">${escapeHtml(ruleData.event_bus_name || 'default')}</p>
+          </div>
+          ${ruleData.schedule_expression ? `
+            <div>
+              <p class="text-sm text-muted">Schedule Expression</p>
+              <p class="font-mono text-sm">${escapeHtml(ruleData.schedule_expression)}</p>
+            </div>
+          ` : ''}
+          ${ruleData.managed_by ? `
+            <div>
+              <p class="text-sm text-muted">Managed By</p>
+              <p class="font-mono text-sm">${escapeHtml(ruleData.managed_by)}</p>
+            </div>
+          ` : ''}
+        </div>
+
+        ${ruleData.description ? `
+          <div>
+            <p class="text-sm text-muted mb-1">Descricao</p>
+            <p class="text-sm">${escapeHtml(ruleData.description)}</p>
+          </div>
+        ` : ''}
+
+        ${patternHtml ? `
+          <div>
+            <p class="text-sm text-muted mb-2">Event Pattern</p>
+            ${patternHtml}
+          </div>
+        ` : ''}
+
+        <div>
+          <div class="flex justify-between items-center mb-3">
+            <p class="text-sm text-muted">Targets (${targets.length})</p>
+            <button class="btn-secondary btn-sm" onclick="showAddTargetModal('${escapeHtml(name)}', '${escapeHtml(bus || '')}')">
+              <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+              </svg>
+              Adicionar
+            </button>
+          </div>
+          ${targets.length === 0
+            ? '<p class="text-sm text-muted">Nenhum target configurado.</p>'
+            : targets.map(t => `
+              <div class="resource-item mb-2">
+                <div>
+                  <p class="font-mono text-sm font-bold">${escapeHtml(t.id)}</p>
+                  <p class="text-xs text-muted font-mono truncate">${escapeHtml(t.arn)}</p>
+                </div>
+                <button class="btn-danger btn-sm btn-icon" onclick="removeTarget('${escapeHtml(name)}', '${escapeHtml(bus || '')}', '${escapeHtml(t.id)}')">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                  </svg>
+                </button>
+              </div>
+            `).join('')
+          }
+        </div>
+
+        <div>
+          <p class="text-sm text-muted mb-1">ARN</p>
+          <p class="font-mono text-xs break-all">${escapeHtml(ruleData.arn)}</p>
+        </div>
+      </div>
+    `;
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+function showAddTargetModal(ruleName, bus) {
+  document.getElementById('add-target-form').reset();
+  document.getElementById('target-rule-name').value = ruleName;
+  document.getElementById('target-event-bus').value = bus;
+  document.getElementById('target-modal').classList.remove('hidden');
+}
+
+async function addTarget(e) {
+  e.preventDefault();
+
+  const ruleName = document.getElementById('target-rule-name').value;
+  const bus = document.getElementById('target-event-bus').value;
+  const targetId = document.getElementById('target-id').value;
+  const targetArn = document.getElementById('target-arn').value;
+  const roleArn = document.getElementById('target-role').value;
+  const input = document.getElementById('target-input').value;
+
+  const target = {
+    Id: targetId,
+    Arn: targetArn,
+  };
+
+  if (roleArn) target.RoleArn = roleArn;
+  if (input) target.Input = input;
+
+  const busParam = bus ? `?bus=${encodeURIComponent(bus)}` : '';
+
+  try {
+    const result = await request(`/api/eventbridge/rules/${encodeURIComponent(ruleName)}/targets${busParam}`, {
+      method: 'POST',
+      body: JSON.stringify({ targets: [target] })
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Target adicionado!', 'success');
+    document.getElementById('target-modal').classList.add('hidden');
+    showRuleDetail(ruleName, bus);
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function removeTarget(ruleName, bus, targetId) {
+  if (!confirm(`Remover target "${targetId}"?`)) return;
+
+  const busParam = bus ? `?bus=${encodeURIComponent(bus)}` : '';
+
+  try {
+    const result = await request(`/api/eventbridge/rules/${encodeURIComponent(ruleName)}/targets${busParam}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ ids: [targetId] })
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Target removido!', 'success');
+    showRuleDetail(ruleName, bus);
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function sendEvent() {
+  const bus = document.getElementById('event-bus').value;
+  const source = document.getElementById('event-source').value;
+  const detailType = document.getElementById('event-detail-type').value;
+  const resources = document.getElementById('event-resources').value;
+  const detail = document.getElementById('event-detail').value;
+
+  if (!source || !detailType) {
+    showToast('Source e Detail Type sao obrigatorios', 'error');
+    return;
+  }
+
+  const event = {
+    source,
+    detail_type: detailType,
+  };
+
+  if (bus) event.event_bus_name = bus;
+  if (resources) {
+    try {
+      event.resources = JSON.parse(resources);
+    } catch {
+      showToast('Resources deve ser um JSON array valido', 'error');
+      return;
+    }
+  }
+  if (detail) {
+    try {
+      event.detail = JSON.parse(detail);
+    } catch {
+      showToast('Detail deve ser um JSON valido', 'error');
+      return;
+    }
+  }
+
+  try {
+    const result = await request('/api/eventbridge/events', {
+      method: 'POST',
+      body: JSON.stringify({ events: [event] })
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Evento enviado com sucesso!', 'success');
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+// Close modals
+document.querySelectorAll('.modal-close').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.add('hidden'));
+  });
+});
+
+// Initial load
+loadEventBuses();
+loadRules();
+</script>
+{% endblock %}

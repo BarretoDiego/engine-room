@@ -163,11 +163,25 @@ sections:
           - "llm"
           - "chat"
           - "ai"
+      -
+        title: "Convex Local"
+        description: "Backend as a Service local com database, auth, functions e subscriptions em tempo real. — Local: http://127.0.0.1:3210"
+        icon: "fas fa-server"
+        url: "https://convex.homelab.example.com"
+        target: "newtab"
+        tags:
+          - "convex"
+          - "automation"
+          - "up"
+          - "public"
+          - "backend"
+          - "baas"
+          - "serverless"
   -
     name: "Acesso e operacao (9)"
     icon: "fas fa-th-large"
     displayData:
-      itemSize: "large"
+      itemSize: "medium"
       sectionLayout: "auto"
     items:
       -
@@ -294,7 +308,7 @@ sections:
     name: "Dados e storage (15)"
     icon: "fas fa-database"
     displayData:
-      itemSize: "large"
+      itemSize: "medium"
       sectionLayout: "auto"
     items:
       -
@@ -496,10 +510,10 @@ sections:
           - "postgres"
           - "docs"
   -
-    name: "Automacao e IA (6)"
+    name: "Automacao e IA (7)"
     icon: "fas fa-robot"
     displayData:
-      itemSize: "large"
+      itemSize: "medium"
       sectionLayout: "auto"
     items:
       -
@@ -542,6 +556,20 @@ sections:
           - "image"
           - "gpu"
           - "ai"
+      -
+        title: "Convex Local"
+        description: "Backend as a Service local com database, auth, functions e subscriptions em tempo real. — Local: http://127.0.0.1:3210"
+        icon: "fas fa-server"
+        url: "https://convex.homelab.example.com"
+        target: "newtab"
+        tags:
+          - "convex"
+          - "automation"
+          - "up"
+          - "public"
+          - "backend"
+          - "baas"
+          - "serverless"
       -
         title: "Whisper ASR"
         description: "API de STT com Swagger publico em /docs e endpoint principal POST /asr. — Local: http://127.0.0.1:9002/docs"
@@ -588,7 +616,7 @@ sections:
     name: "Monitoramento (4)"
     icon: "fas fa-tachometer-alt"
     displayData:
-      itemSize: "large"
+      itemSize: "medium"
       sectionLayout: "auto"
     items:
       -
@@ -647,7 +675,7 @@ sections:
     name: "Infra interna e edge cases (5)"
     icon: "fas fa-cogs"
     displayData:
-      itemSize: "large"
+      itemSize: "medium"
       sectionLayout: "auto"
       collapsed: true
     items:

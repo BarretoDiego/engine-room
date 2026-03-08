@@ -1,0 +1,398 @@
+{% extends "base.html" %}
+
+{% block title %}SQS: {{ queue_name }} - LocalStack Console{% endblock %}
+
+{% block page_title %}{{ queue_name }}{% endblock %}
+
+{% block page_description %}SQS Queue{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Breadcrumb -->
+  <nav class="flex items-center gap-2 text-sm">
+    <a href="{{ url_for('admin.sqs_list') }}" class="text-brand hover:underline">SQS Queues</a>
+    <svg class="w-4 h-4 text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+    </svg>
+    <span class="text-muted">{{ queue_name }}</span>
+  </nav>
+
+  <!-- Queue Stats -->
+  <div class="grid grid-cols-4 gap-4">
+    <div class="card p-4">
+      <span class="text-muted text-sm">Mensagens Disponiveis</span>
+      <p id="stat-available" class="text-2xl font-bold text-ink font-mono mt-1">0</p>
+    </div>
+    <div class="card p-4">
+      <span class="text-muted text-sm">Em Processamento</span>
+      <p id="stat-inflight" class="text-2xl font-bold text-warn font-mono mt-1">0</p>
+    </div>
+    <div class="card p-4">
+      <span class="text-muted text-sm">Atrasadas</span>
+      <p id="stat-delayed" class="text-2xl font-bold text-muted font-mono mt-1">0</p>
+    </div>
+    <div class="card p-4">
+      <span class="text-muted text-sm">Timeout Visibilidade</span>
+      <p id="stat-timeout" class="text-2xl font-bold text-ink font-mono mt-1">30s</p>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab tab-active" data-tab="messages">Mensagens</button>
+    <button class="tab" data-tab="send">Enviar Mensagem</button>
+    <button class="tab" data-tab="attributes">Atributos</button>
+  </div>
+
+  <!-- Messages Tab -->
+  <div data-tab-panel="messages">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="panel-title">Mensagens</h2>
+        <div class="flex gap-2">
+          <button id="refresh-messages" class="btn-secondary btn-sm">Atualizar</button>
+          <button id="purge-queue" class="btn-danger btn-sm">Purge Queue</button>
+        </div>
+      </div>
+      <div class="card-body" id="messages-list">
+        <div class="flex items-center justify-center py-8">
+          <div class="spinner"></div>
+          <span class="ml-3 text-muted">Carregando mensagens...</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Send Message Tab -->
+  <div data-tab-panel="send" class="hidden">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="panel-title">Enviar Mensagem</h2>
+      </div>
+      <div class="card-body">
+        <form id="send-message-form" class="space-y-4">
+          <div>
+            <label class="label">Corpo da Mensagem</label>
+            <textarea name="body" class="textarea font-mono text-sm w-full" rows="10" placeholder='{"message": "Hello World"}' required></textarea>
+          </div>
+          <div>
+            <label class="label">Atributos da Mensagem (JSON)</label>
+            <textarea name="attributes" class="textarea font-mono text-sm w-full" rows="4" placeholder='{"attributeName": {"DataType": "String", "StringValue": "value"}}'></textarea>
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="label">Delay (segundos)</label>
+              <input type="number" name="delay_seconds" class="input" value="0" min="0" max="900">
+            </div>
+            <div>
+              <label class="label">Message Group ID (FIFO)</label>
+              <input type="text" name="message_group_id" class="input" placeholder="group-1">
+            </div>
+          </div>
+          <button type="submit" class="btn-primary">Enviar Mensagem</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Attributes Tab -->
+  <div data-tab-panel="attributes" class="hidden">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="panel-title">Atributos da Fila</h2>
+      </div>
+      <div class="card-body" id="attributes-list">
+        <div class="flex items-center justify-center py-8">
+          <div class="spinner"></div>
+          <span class="ml-3 text-muted">Carregando atributos...</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Message Detail Modal -->
+<div id="message-modal" class="modal-backdrop hidden">
+  <div class="modal max-w-4xl">
+    <div class="modal-header">
+      <h2 class="panel-title">Detalhes da Mensagem</h2>
+      <button class="btn-ghost btn-icon modal-close">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="space-y-4">
+        <div class="grid grid-cols-2 gap-4 text-sm">
+          <div>
+            <span class="text-muted">Message ID:</span>
+            <span id="modal-message-id" class="font-mono text-sm block mt-1">-</span>
+          </div>
+          <div>
+            <span class="text-muted">MD5:</span>
+            <span id="modal-md5" class="font-mono text-sm block mt-1">-</span>
+          </div>
+        </div>
+
+        <div class="border-t border-line pt-4">
+          <h3 class="font-semibold mb-2">Corpo</h3>
+          <pre id="modal-body" class="code-block max-h-64 overflow-auto"></pre>
+        </div>
+
+        <div id="modal-attributes-section" class="border-t border-line pt-4 hidden">
+          <h3 class="font-semibold mb-2">Atributos</h3>
+          <pre id="modal-attributes" class="code-block max-h-48 overflow-auto"></pre>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary modal-close">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const { apiUrl, request, showToast, handleDelete, formatTimestamp, escapeHtml, showEmpty, showError, initTabs, syntaxHighlightJson } = window.LocalStackAdmin;
+
+const queueName = {{ queue_name|tojson }};
+let queueUrl = null;
+let autoRefresh = null;
+
+// Initialize tabs
+initTabs(document.body);
+
+// Load queue stats
+async function loadStats() {
+  try {
+    const data = await request(`/api/sqs/queues/${encodeURIComponent(queueName)}/attributes`);
+
+    if (data.error) {
+      console.error('Error loading stats:', data.error);
+      return;
+    }
+
+    document.getElementById('stat-available').textContent = data.messages || 0;
+    document.getElementById('stat-inflight').textContent = data.inflight || 0;
+    document.getElementById('stat-delayed').textContent = data.delayed || 0;
+    document.getElementById('stat-timeout').textContent = (data.visibility_timeout || 30) + 's';
+
+    queueUrl = data.url;
+
+  } catch (error) {
+    console.error('Error loading stats:', error);
+  }
+}
+
+// Load messages
+async function loadMessages() {
+  const container = document.getElementById('messages-list');
+
+  try {
+    const data = await request(`/api/sqs/queues/${encodeURIComponent(queueName)}/messages?max_messages=10`);
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    const messages = data.items || data;
+
+    if (!messages || messages.length === 0) {
+      showEmpty(container, 'Nenhuma mensagem disponivel na fila.');
+      return;
+    }
+
+    container.innerHTML = messages.map((msg, index) => `
+      <div class="resource-item">
+        <div class="flex items-center gap-3">
+          <svg class="w-6 h-6 text-brand flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+          </svg>
+          <div class="flex-1 min-w-0">
+            <button class="resource-title text-left hover:text-brand truncate" onclick="showMessageDetail(${index})">${escapeHtml(msg.message_id || 'Unknown')}</button>
+            <p class="resource-copy truncate">${escapeHtml(msg.body?.substring(0, 100) || '')}${msg.body?.length > 100 ? '...' : ''}</p>
+          </div>
+        </div>
+        <button class="btn-danger btn-sm" data-delete="message" data-receipt="${escapeHtml(msg.receipt_handle || '')}">Excluir</button>
+      </div>
+    `).join('');
+
+    // Store messages for detail view
+    window.currentMessages = messages;
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+// Show message detail
+function showMessageDetail(index) {
+  const msg = window.currentMessages?.[index];
+  if (!msg) return;
+
+  document.getElementById('modal-message-id').textContent = msg.message_id || '-';
+  document.getElementById('modal-md5').textContent = msg.md5 || '-';
+
+  // Format body
+  let body = msg.body || '';
+  try {
+    const parsed = JSON.parse(body);
+    body = syntaxHighlightJson(parsed);
+    document.getElementById('modal-body').innerHTML = body;
+  } catch (e) {
+    document.getElementById('modal-body').textContent = body;
+  }
+
+  // Attributes
+  const attrs = msg.message_attributes || msg.attributes;
+  if (attrs && Object.keys(attrs).length > 0) {
+    document.getElementById('modal-attributes').innerHTML = syntaxHighlightJson(attrs);
+    document.getElementById('modal-attributes-section').classList.remove('hidden');
+  } else {
+    document.getElementById('modal-attributes-section').classList.add('hidden');
+  }
+
+  document.getElementById('message-modal').classList.remove('hidden');
+}
+
+// Close modal
+document.querySelectorAll('#message-modal .modal-close').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.getElementById('message-modal').classList.add('hidden');
+  });
+});
+
+// Load attributes
+async function loadAttributes() {
+  const container = document.getElementById('attributes-list');
+
+  try {
+    const data = await request(`/api/sqs/queues/${encodeURIComponent(queueName)}/attributes`);
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    const attrs = { ...data };
+    delete attrs.url; // Don't show URL in attributes
+
+    container.innerHTML = `
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Atributo</th>
+            <th>Valor</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${Object.entries(attrs).map(([key, value]) => `
+            <tr>
+              <td class="font-mono">${escapeHtml(key)}</td>
+              <td class="font-mono">${escapeHtml(String(value))}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+// Send message
+document.getElementById('send-message-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const body = form.body.value;
+  const attributesStr = form.attributes.value.trim();
+  const delaySeconds = parseInt(form.delay_seconds.value) || 0;
+  const messageGroupId = form.message_group_id.value.trim() || null;
+
+  let attributes = null;
+  if (attributesStr) {
+    try {
+      attributes = JSON.parse(attributesStr);
+    } catch (e) {
+      showToast('Atributos invalidos: JSON mal formatado', 'error');
+      return;
+    }
+  }
+
+  try {
+    await request(`/api/sqs/queues/${encodeURIComponent(queueName)}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ body, attributes, delay_seconds: delaySeconds, message_group_id: messageGroupId })
+    });
+
+    showToast('Mensagem enviada com sucesso');
+    form.body.value = '';
+    form.attributes.value = '';
+
+    // Switch to messages tab and refresh
+    document.querySelector('[data-tab="messages"]').click();
+    loadMessages();
+    loadStats();
+
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+});
+
+// Refresh messages
+document.getElementById('refresh-messages').addEventListener('click', () => {
+  loadMessages();
+  loadStats();
+});
+
+// Purge queue
+document.getElementById('purge-queue').addEventListener('click', async () => {
+  const confirmed = await handleDelete({
+    resourceType: 'Todas as mensagens',
+    resourceName: queueName,
+    endpoint: `/api/sqs/queues/${encodeURIComponent(queueName)}/purge`,
+    method: 'POST'
+  });
+
+  if (confirmed) {
+    loadMessages();
+    loadStats();
+  }
+});
+
+// Delete message
+document.addEventListener('click', async (e) => {
+  const deleteBtn = e.target.closest('[data-delete="message"]');
+  if (!deleteBtn) return;
+
+  e.preventDefault();
+
+  const receiptHandle = deleteBtn.dataset.receipt;
+  if (!receiptHandle) {
+    showToast('Receipt handle nao encontrado', 'error');
+    return;
+  }
+
+  try {
+    await request(`/api/sqs/queues/${encodeURIComponent(queueName)}/messages`, {
+      method: 'DELETE',
+      body: JSON.stringify({ receipt_handle: receiptHandle })
+    });
+
+    showToast('Mensagem excluida');
+    loadMessages();
+    loadStats();
+
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+});
+
+// Initial load
+loadStats();
+loadMessages();
+loadAttributes();
+</script>
+{% endblock %}

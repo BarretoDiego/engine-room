@@ -1,0 +1,342 @@
+{% extends "base.html" %}
+
+{% block title %}Lambda: {{ function_name }} - LocalStack Console{% endblock %}
+
+{% block page_title %}{{ function_name }}{% endblock %}
+
+{% block page_description %}Lambda Function{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Breadcrumb -->
+  <nav class="flex items-center gap-2 text-sm">
+    <a href="{{ url_for('admin.lambda_list') }}" class="text-brand hover:underline">Lambda Functions</a>
+    <svg class="w-4 h-4 text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+    </svg>
+    <span class="text-muted">{{ function_name }}</span>
+  </nav>
+
+  <!-- Function Stats -->
+  <div class="grid grid-cols-4 gap-4">
+    <div class="card p-4">
+      <span class="text-muted text-sm">Runtime</span>
+      <p id="stat-runtime" class="text-lg font-bold text-ink font-mono mt-1">-</p>
+    </div>
+    <div class="card p-4">
+      <span class="text-muted text-sm">Memoria</span>
+      <p id="stat-memory" class="text-lg font-bold text-ink font-mono mt-1">-</p>
+    </div>
+    <div class="card p-4">
+      <span class="text-muted text-sm">Timeout</span>
+      <p id="stat-timeout" class="text-lg font-bold text-ink font-mono mt-1">-</p>
+    </div>
+    <div class="card p-4">
+      <span class="text-muted text-sm">Estado</span>
+      <p id="stat-state" class="text-lg font-bold text-brand font-mono mt-1">-</p>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab tab-active" data-tab="invoke">Invocar</button>
+    <button class="tab" data-tab="env">Variaveis de Ambiente</button>
+    <button class="tab" data-tab="triggers">Triggers</button>
+    <button class="tab" data-tab="details">Detalhes</button>
+  </div>
+
+  <!-- Invoke Tab -->
+  <div data-tab-panel="invoke">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="panel-title">Invocar Funcao</h2>
+      </div>
+      <div class="card-body">
+        <form id="invoke-form" class="space-y-4">
+          <div>
+            <label class="label">Payload (JSON)</label>
+            <textarea name="payload" class="textarea font-mono text-sm w-full" rows="10" placeholder='{"key": "value"}'>{}</textarea>
+          </div>
+          <div class="flex gap-4">
+            <label class="checkbox-label">
+              <input type="radio" name="invocation_type" value="RequestResponse" checked>
+              <span>RequestResponse</span>
+            </label>
+            <label class="checkbox-label">
+              <input type="radio" name="invocation_type" value="Event">
+              <span>Event (Async)</span>
+            </label>
+          </div>
+          <button type="submit" class="btn-primary">Invocar</button>
+        </form>
+
+        <div id="invoke-result" class="mt-6 hidden">
+          <h3 class="font-semibold mb-2">Resultado</h3>
+          <div class="grid grid-cols-3 gap-4 mb-4 text-sm">
+            <div>
+              <span class="text-muted">Status:</span>
+              <span id="result-status" class="font-mono">-</span>
+            </div>
+            <div>
+              <span class="text-muted">Executed Version:</span>
+              <span id="result-version" class="font-mono">-</span>
+            </div>
+            <div>
+              <span class="text-muted">Error:</span>
+              <span id="result-error" class="font-mono text-danger">-</span>
+            </div>
+          </div>
+
+          <div id="result-payload-section">
+            <h4 class="font-semibold mb-2">Response Payload</h4>
+            <pre id="result-payload" class="code-block max-h-64 overflow-auto"></pre>
+          </div>
+
+          <div id="result-logs-section" class="mt-4 hidden">
+            <h4 class="font-semibold mb-2">Logs</h4>
+            <pre id="result-logs" class="code-block max-h-48 overflow-auto text-xs"></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Env Tab -->
+  <div data-tab-panel="env" class="hidden">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="panel-title">Variaveis de Ambiente</h2>
+      </div>
+      <div class="card-body">
+        <form id="env-form" class="space-y-4">
+          <div>
+            <label class="label">Variaveis (JSON)</label>
+            <textarea name="env" id="env-editor" class="textarea font-mono text-sm w-full" rows="15" placeholder='{"KEY": "value"}'></textarea>
+          </div>
+          <button type="submit" class="btn-primary">Salvar Variaveis</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Triggers Tab -->
+  <div data-tab-panel="triggers" class="hidden">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="panel-title">Triggers (Event Sources)</h2>
+      </div>
+      <div class="card-body" id="triggers-list">
+        <div class="flex items-center justify-center py-8">
+          <div class="spinner"></div>
+          <span class="ml-3 text-muted">Carregando triggers...</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Details Tab -->
+  <div data-tab-panel="details" class="hidden">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="panel-title">Detalhes da Funcao</h2>
+      </div>
+      <div class="card-body" id="details-content">
+        <div class="flex items-center justify-center py-8">
+          <div class="spinner"></div>
+          <span class="ml-3 text-muted">Carregando detalhes...</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const { apiUrl, request, showToast, escapeHtml, showEmpty, showError, syntaxHighlightJson, initTabs } = window.LocalStackAdmin;
+
+const functionName = {{ function_name|tojson }};
+let functionInfo = null;
+
+// Initialize tabs
+initTabs(document.body);
+
+// Load function info
+async function loadFunctionInfo() {
+  try {
+    const data = await request(`/api/lambda/functions/${encodeURIComponent(functionName)}`);
+
+    if (data.error) {
+      showToast(data.error, 'error');
+      return;
+    }
+
+    functionInfo = data;
+
+    // Update stats
+    document.getElementById('stat-runtime').textContent = data.runtime || '-';
+    document.getElementById('stat-memory').textContent = (data.memory_size || 128) + ' MB';
+    document.getElementById('stat-timeout').textContent = (data.timeout || 3) + 's';
+    document.getElementById('stat-state').textContent = data.state || 'Active';
+
+    // Load env
+    if (data.environment) {
+      document.getElementById('env-editor').value = JSON.stringify(data.environment, null, 2);
+    }
+
+    // Load details
+    loadDetails();
+
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+// Load triggers
+async function loadTriggers() {
+  const container = document.getElementById('triggers-list');
+
+  try {
+    const data = await request(`/api/lambda/functions/${encodeURIComponent(functionName)}/triggers`);
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    const triggers = data.items || data || [];
+
+    if (triggers.length === 0) {
+      showEmpty(container, 'Nenhum trigger configurado para esta funcao.');
+      return;
+    }
+
+    container.innerHTML = triggers.map(trigger => `
+      <div class="resource-item">
+        <div class="flex items-center gap-3">
+          <svg class="w-6 h-6 text-brand flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+          </svg>
+          <div>
+            <p class="resource-title">${escapeHtml(trigger.type || 'Event Source')}</p>
+            <p class="resource-copy">${escapeHtml(trigger.arn || trigger.event_source_arn || '-')}</p>
+            <p class="resource-copy">State: ${escapeHtml(trigger.state || 'Enabled')}</p>
+          </div>
+        </div>
+      </div>
+    `).join('');
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+// Load details
+function loadDetails() {
+  const container = document.getElementById('details-content');
+
+  if (!functionInfo) {
+    showEmpty(container, 'Informacoes da funcao nao disponiveis.');
+    return;
+  }
+
+  container.innerHTML = `
+    <table class="table">
+      <tbody>
+        <tr><td class="font-semibold">Name</td><td class="font-mono">${escapeHtml(functionInfo.name)}</td></tr>
+        <tr><td class="font-semibold">ARN</td><td class="font-mono text-xs">${escapeHtml(functionInfo.arn)}</td></tr>
+        <tr><td class="font-semibold">Runtime</td><td class="font-mono">${escapeHtml(functionInfo.runtime)}</td></tr>
+        <tr><td class="font-semibold">Handler</td><td class="font-mono">${escapeHtml(functionInfo.handler)}</td></tr>
+        <tr><td class="font-semibold">Role</td><td class="font-mono text-xs">${escapeHtml(functionInfo.role || '-')}</td></tr>
+        <tr><td class="font-semibold">Memory</td><td>${functionInfo.memory_size || 128} MB</td></tr>
+        <tr><td class="font-semibold">Timeout</td><td>${functionInfo.timeout || 3}s</td></tr>
+        <tr><td class="font-semibold">Code Size</td><td>${(functionInfo.code_size || 0).toLocaleString()} bytes</td></tr>
+        <tr><td class="font-semibold">Description</td><td>${escapeHtml(functionInfo.description || '-')}</td></tr>
+        <tr><td class="font-semibold">Last Modified</td><td>${functionInfo.last_modified || '-'}</td></tr>
+        <tr><td class="font-semibold">Version</td><td class="font-mono">${escapeHtml(functionInfo.version || '$LATEST')}</td></tr>
+      </tbody>
+    </table>
+  `;
+}
+
+// Invoke function
+document.getElementById('invoke-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const payloadStr = form.payload.value.trim() || '{}';
+  const invocationType = form.invocation_type.value;
+
+  let payload;
+  try {
+    payload = JSON.parse(payloadStr);
+  } catch (e) {
+    showToast('Payload invalido: JSON mal formatado', 'error');
+    return;
+  }
+
+  try {
+    const data = await request(`/api/lambda/functions/${encodeURIComponent(functionName)}/invoke`, {
+      method: 'POST',
+      body: JSON.stringify({ payload, invocation_type: invocationType })
+    });
+
+    const resultDiv = document.getElementById('invoke-result');
+    resultDiv.classList.remove('hidden');
+
+    document.getElementById('result-status').textContent = data.status_code || '-';
+    document.getElementById('result-version').textContent = data.executed_version || '-';
+    document.getElementById('result-error').textContent = data.function_error || '-';
+
+    // Payload
+    if (data.payload) {
+      document.getElementById('result-payload').innerHTML = syntaxHighlightJson(data.payload);
+      document.getElementById('result-payload-section').classList.remove('hidden');
+    } else {
+      document.getElementById('result-payload-section').classList.add('hidden');
+    }
+
+    // Logs
+    if (data.logs) {
+      document.getElementById('result-logs').textContent = data.logs;
+      document.getElementById('result-logs-section').classList.remove('hidden');
+    } else {
+      document.getElementById('result-logs-section').classList.add('hidden');
+    }
+
+    showToast('Funcao invocada com sucesso');
+
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+});
+
+// Save env
+document.getElementById('env-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const envStr = form.env.value.trim();
+
+  let env;
+  try {
+    env = envStr ? JSON.parse(envStr) : {};
+  } catch (e) {
+    showToast('Variaveis invalidas: JSON mal formatado', 'error');
+    return;
+  }
+
+  try {
+    await request(`/api/lambda/functions/${encodeURIComponent(functionName)}/env`, {
+      method: 'PUT',
+      body: JSON.stringify(env)
+    });
+
+    showToast('Variaveis de ambiente salvas com sucesso');
+
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+});
+
+// Initial load
+loadFunctionInfo();
+loadTriggers();
+</script>
+{% endblock %}

@@ -1,0 +1,519 @@
+{% extends "base.html" %}
+
+{% block title %}CloudFormation - LocalStack Console{% endblock %}
+
+{% block page_title %}CloudFormation{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Stacks -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Stacks</h2>
+      <div class="flex items-center gap-3">
+        <span id="stack-count" class="panel-count">0</span>
+        <button class="btn-secondary btn-sm" onclick="showCreateStackModal()">
+          <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+          </svg>
+          Novo Stack
+        </button>
+      </div>
+    </div>
+    <div class="card-body" id="stacks-list">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando stacks...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Template Validator -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Validar Template</h2>
+    </div>
+    <div class="card-body">
+      <div class="grid gap-4">
+        <div>
+          <label class="label">Template (YAML ou JSON)</label>
+          <textarea id="validate-template" class="textarea font-mono" rows="10" placeholder='AWSTemplateFormatVersion: "2010-09-09"
+Description: My template
+Resources:
+  MyBucket:
+    Type: AWS::S3::Bucket'></textarea>
+        </div>
+        <div class="flex justify-between items-center">
+          <div id="validate-result"></div>
+          <button class="btn-secondary" onclick="validateTemplate()">
+            <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            </svg>
+            Validar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Exports -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Exports</h2>
+      <span id="export-count" class="panel-count">0</span>
+    </div>
+    <div class="card-body" id="exports-list">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando exports...</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Create Stack Modal -->
+<div id="create-stack-modal" class="modal-backdrop hidden">
+  <div class="modal max-w-2xl max-h-[90vh] overflow-y-auto">
+    <div class="modal-header">
+      <h2 class="panel-title">Criar Stack</h2>
+      <button class="btn-ghost btn-icon modal-close">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <form id="create-stack-form" onsubmit="createStack(event)">
+      <div class="modal-body space-y-4">
+        <div>
+          <label class="label">Nome do Stack</label>
+          <input type="text" id="new-stack-name" class="input" required placeholder="my-stack">
+        </div>
+        <div>
+          <label class="label">Template (YAML ou JSON)</label>
+          <textarea id="new-stack-template" class="textarea font-mono" rows="12" placeholder='AWSTemplateFormatVersion: "2010-09-09"
+Description: My stack
+Resources:
+  MyBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: my-bucket'></textarea>
+        </div>
+        <div>
+          <label class="label">Parametros (JSON, opcional)</label>
+          <textarea id="new-stack-params" class="textarea font-mono" rows="3" placeholder='[{"ParameterKey": "Env", "ParameterValue": "dev"}]'></textarea>
+        </div>
+        <div>
+          <label class="label">Capabilities</label>
+          <div class="flex gap-4 mt-2">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="cap-iam" class="w-4 h-4" value="CAPABILITY_IAM">
+              <span class="text-sm">CAPABILITY_IAM</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="cap-named-iam" class="w-4 h-4" value="CAPABILITY_NAMED_IAM">
+              <span class="text-sm">CAPABILITY_NAMED_IAM</span>
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary modal-close">Cancelar</button>
+        <button type="submit" class="btn-primary">Criar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Stack Detail Modal -->
+<div id="stack-modal" class="modal-backdrop hidden">
+  <div class="modal max-w-5xl max-h-[90vh] overflow-hidden flex flex-col">
+    <div class="modal-header">
+      <h2 class="panel-title" id="modal-stack-name">-</h2>
+      <button class="btn-ghost btn-icon modal-close">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body overflow-auto" id="stack-detail">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando stack...</span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary modal-close">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const { apiUrl, request, showToast, escapeHtml, showEmpty, showError, formatTimestamp } = window.LocalStackAdmin;
+
+async function loadStacks() {
+  const container = document.getElementById('stacks-list');
+
+  try {
+    const data = await request('/api/cloudformation/stacks');
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    const stacks = data.items || data || [];
+    document.getElementById('stack-count').textContent = stacks.length;
+
+    if (stacks.length === 0) {
+      showEmpty(container, 'Nenhum stack encontrado.');
+      return;
+    }
+
+    container.innerHTML = stacks.map(stack => {
+      const statusColors = {
+        'CREATE_COMPLETE': 'badge-success',
+        'UPDATE_COMPLETE': 'badge-success',
+        'DELETE_COMPLETE': 'badge-success',
+        'CREATE_IN_PROGRESS': 'badge-warning',
+        'UPDATE_IN_PROGRESS': 'badge-warning',
+        'DELETE_IN_PROGRESS': 'badge-warning',
+        'ROLLBACK_COMPLETE': 'badge-danger',
+        'CREATE_FAILED': 'badge-danger',
+        'DELETE_FAILED': 'badge-danger',
+        'UPDATE_ROLLBACK_COMPLETE': 'badge-danger',
+      };
+
+      return `
+        <div class="resource-item">
+          <div class="flex items-center gap-3">
+            <svg class="w-6 h-6 text-brand flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
+            </svg>
+            <div>
+              <button class="resource-title text-left hover:text-brand" onclick="showStackDetail('${escapeHtml(stack.name)}')">${escapeHtml(stack.name)}</button>
+              <p class="resource-copy text-xs">${stack.template_description || 'Sem descricao'}</p>
+              <p class="resource-copy text-xs">Criado: ${formatTimestamp(stack.created)}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="badge badge-sm ${statusColors[stack.status] || ''}">${stack.status}</span>
+            ${!stack.status.includes('DELETE') ? `
+              <button class="btn-danger btn-sm" onclick="deleteStack('${escapeHtml(stack.name)}')">Deletar</button>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+async function loadExports() {
+  const container = document.getElementById('exports-list');
+
+  try {
+    const data = await request('/api/cloudformation/exports');
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    const exports = data.items || data || [];
+    document.getElementById('export-count').textContent = exports.length;
+
+    if (exports.length === 0) {
+      showEmpty(container, 'Nenhum export encontrado.');
+      return;
+    }
+
+    container.innerHTML = exports.map(exp => `
+      <div class="resource-item">
+        <div>
+          <p class="font-mono text-sm font-bold">${escapeHtml(exp.name)}</p>
+          <p class="text-xs text-muted truncate">${escapeHtml(exp.value)}</p>
+        </div>
+      </div>
+    `).join('');
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+function showCreateStackModal() {
+  document.getElementById('create-stack-form').reset();
+  document.getElementById('create-stack-modal').classList.remove('hidden');
+}
+
+async function createStack(e) {
+  e.preventDefault();
+
+  const name = document.getElementById('new-stack-name').value;
+  const template = document.getElementById('new-stack-template').value;
+  const paramsStr = document.getElementById('new-stack-params').value;
+
+  const capabilities = [];
+  if (document.getElementById('cap-iam').checked) capabilities.push('CAPABILITY_IAM');
+  if (document.getElementById('cap-named-iam').checked) capabilities.push('CAPABILITY_NAMED_IAM');
+
+  let parameters = null;
+  if (paramsStr) {
+    try {
+      parameters = JSON.parse(paramsStr);
+    } catch {
+      showToast('Parametros devem ser um JSON valido', 'error');
+      return;
+    }
+  }
+
+  try {
+    const result = await request('/api/cloudformation/stacks', {
+      method: 'POST',
+      body: JSON.stringify({
+        name,
+        template_body: template,
+        parameters,
+        capabilities: capabilities.length > 0 ? capabilities : null
+      })
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Stack criado com sucesso!', 'success');
+    document.getElementById('create-stack-modal').classList.add('hidden');
+    loadStacks();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function deleteStack(name) {
+  if (!confirm(`Deletar stack "${name}" e todos os recursos?`)) return;
+
+  try {
+    const result = await request(`/api/cloudformation/stacks/${encodeURIComponent(name)}`, {
+      method: 'DELETE'
+    });
+
+    if (result.error) {
+      showToast(result.error, 'error');
+      return;
+    }
+
+    showToast('Stack deletado!', 'success');
+    loadStacks();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function showStackDetail(name) {
+  const modal = document.getElementById('stack-modal');
+  const container = document.getElementById('stack-detail');
+
+  document.getElementById('modal-stack-name').textContent = name;
+  modal.classList.remove('hidden');
+
+  try {
+    const [stackData, resourcesData, eventsData, templateData] = await Promise.all([
+      request(`/api/cloudformation/stacks/${encodeURIComponent(name)}`),
+      request(`/api/cloudformation/stacks/${encodeURIComponent(name)}/resources`),
+      request(`/api/cloudformation/stacks/${encodeURIComponent(name)}/events`),
+      request(`/api/cloudformation/stacks/${encodeURIComponent(name)}/template`)
+    ]);
+
+    if (stackData.error) {
+      showError(container, stackData.error);
+      return;
+    }
+
+    const stack = stackData;
+    const resources = resourcesData.items || resourcesData || [];
+    const events = eventsData.items || eventsData || [];
+    const template = templateData.template || '';
+
+    const statusColors = {
+      'CREATE_COMPLETE': 'badge-success',
+      'UPDATE_COMPLETE': 'badge-success',
+      'DELETE_COMPLETE': 'badge-success',
+      'CREATE_IN_PROGRESS': 'badge-warning',
+      'UPDATE_IN_PROGRESS': 'badge-warning',
+      'DELETE_IN_PROGRESS': 'badge-warning',
+      'ROLLBACK_COMPLETE': 'badge-danger',
+      'CREATE_FAILED': 'badge-danger',
+      'DELETE_FAILED': 'badge-danger',
+    };
+
+    const outputs = stack.outputs || [];
+    const parameters = stack.parameters || [];
+
+    container.innerHTML = `
+      <div class="space-y-6">
+        <!-- Status -->
+        <div class="grid grid-cols-3 gap-4">
+          <div>
+            <p class="text-sm text-muted">Status</p>
+            <span class="badge badge-sm ${statusColors[stack.status] || ''}">${stack.status}</span>
+            ${stack.status_reason ? `<p class="text-xs text-danger mt-1">${escapeHtml(stack.status_reason)}</p>` : ''}
+          </div>
+          <div>
+            <p class="text-sm text-muted">Criado</p>
+            <p class="text-sm">${formatTimestamp(stack.created)}</p>
+          </div>
+          <div>
+            <p class="text-sm text-muted">Atualizado</p>
+            <p class="text-sm">${formatTimestamp(stack.updated)}</p>
+          </div>
+        </div>
+
+        ${stack.description ? `
+          <div>
+            <p class="text-sm text-muted">Descricao</p>
+            <p class="text-sm">${escapeHtml(stack.description)}</p>
+          </div>
+        ` : ''}
+
+        <!-- Outputs -->
+        ${outputs.length > 0 ? `
+          <div>
+            <p class="text-sm text-muted mb-2">Outputs</p>
+            <div class="space-y-2">
+              ${outputs.map(o => `
+                <div class="p-3 border border-line rounded-xl bg-brand-light/30">
+                  <p class="font-mono text-sm font-bold">${escapeHtml(o.OutputKey)}</p>
+                  <p class="text-xs font-mono break-all">${escapeHtml(o.OutputValue)}</p>
+                  ${o.Description ? `<p class="text-xs text-muted mt-1">${escapeHtml(o.Description)}</p>` : ''}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        <!-- Parameters -->
+        ${parameters.length > 0 ? `
+          <div>
+            <p class="text-sm text-muted mb-2">Parametros</p>
+            <div class="space-y-1">
+              ${parameters.map(p => `
+                <div class="flex justify-between text-sm">
+                  <span class="font-mono">${escapeHtml(p.ParameterKey)}</span>
+                  <span class="text-muted">${escapeHtml(p.ParameterValue)}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        <!-- Resources -->
+        <div>
+          <p class="text-sm text-muted mb-2">Recursos (${resources.length})</p>
+          ${resources.length === 0
+            ? '<p class="text-sm text-muted">Nenhum recurso.</p>'
+            : `<div class="space-y-2 max-h-60 overflow-auto">${resources.map(r => `
+              <div class="resource-item py-2">
+                <div>
+                  <p class="font-mono text-sm">${escapeHtml(r.logical_id)}</p>
+                  <p class="text-xs text-muted">${escapeHtml(r.type)}</p>
+                </div>
+                <span class="badge badge-sm ${statusColors[r.status] || ''}">${r.status}</span>
+              </div>
+            `).join('')}</div>`
+          }
+        </div>
+
+        <!-- Events -->
+        <div>
+          <p class="text-sm text-muted mb-2">Eventos Recentes</p>
+          ${events.length === 0
+            ? '<p class="text-sm text-muted">Nenhum evento.</p>'
+            : `<div class="space-y-2 max-h-60 overflow-auto">${events.slice(0, 10).map(e => `
+              <div class="p-2 border-b border-line/50">
+                <div class="flex justify-between text-xs">
+                  <span class="font-mono">${escapeHtml(e.logical_id)}</span>
+                  <span class="badge badge-sm ${statusColors[e.status] || ''}">${e.status}</span>
+                </div>
+                <p class="text-xs text-muted">${formatTimestamp(e.timestamp)}</p>
+                ${e.status_reason ? `<p class="text-xs text-danger">${escapeHtml(e.status_reason)}</p>` : ''}
+              </div>
+            `).join('')}</div>`
+          }
+        </div>
+
+        <!-- Template -->
+        <div>
+          <p class="text-sm text-muted mb-2">Template</p>
+          <pre class="text-xs font-mono bg-ink/5 p-3 rounded overflow-auto max-h-48">${escapeHtml(template)}</pre>
+        </div>
+
+        <!-- Stack ID -->
+        <div>
+          <p class="text-sm text-muted mb-1">Stack ID</p>
+          <p class="font-mono text-xs break-all">${escapeHtml(stack.id)}</p>
+        </div>
+      </div>
+    `;
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+async function validateTemplate() {
+  const template = document.getElementById('validate-template').value;
+  const resultContainer = document.getElementById('validate-result');
+
+  if (!template) {
+    showToast('Digite um template para validar', 'error');
+    return;
+  }
+
+  try {
+    const result = await request('/api/cloudformation/validate', {
+      method: 'POST',
+      body: JSON.stringify({ template_body: template })
+    });
+
+    if (result.valid) {
+      resultContainer.innerHTML = `
+        <span class="badge badge-success">
+          <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+          </svg>
+          Template Valido
+        </span>
+      `;
+      showToast('Template valido!', 'success');
+    } else {
+      resultContainer.innerHTML = `
+        <span class="badge badge-danger">
+          <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+          Template Invalido
+        </span>
+      `;
+      showToast(result.error || 'Template invalido', 'error');
+    }
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+// Close modals
+document.querySelectorAll('.modal-close').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.add('hidden'));
+  });
+});
+
+// Initial load
+loadStacks();
+loadExports();
+</script>
+{% endblock %}

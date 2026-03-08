@@ -41,7 +41,8 @@ const dashboardData = {
     "hedgedoc",
     "filebrowser",
     "n8n",
-    "open-webui"
+    "open-webui",
+    "convex"
   ],
   services: [
     {
@@ -470,6 +471,22 @@ const dashboardData = {
         endpoint("Local URL", "http://127.0.0.1:8188", "local")
       ],
       tags: ["image", "gpu", "ai"]
+    },
+    {
+      id: "convex",
+      group: "automation",
+      name: "Convex",
+      status: "up",
+      surface: "ui-api",
+      access: "public",
+      auth: "Conta Convex",
+      summary: "Backend as a Service SaaS gerenciado com database, auth, functions e subscriptions em tempo real.",
+      endpoints: [
+        endpoint("Public URL", "https://convex.homelab.example.com", "public", "https://convex.homelab.example.com")
+      ],
+      tags: ["backend", "baas", "serverless", "saas"],
+      notes: ["NAO e self-hosted - e um servico SaaS gerenciado apenas."],
+      external: true
     },
     {
       id: "whisper-asr",

@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+
+{% block title %}SQS Queues - LocalStack Console{% endblock %}
+
+{% block page_title %}SQS Queues{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Create Queue Form -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Criar Fila</h2>
+    </div>
+    <div class="card-body">
+      <form id="create-queue-form" class="flex gap-3">
+        <input type="text" name="name" class="input flex-1" placeholder="nome-da-fila" required pattern="[a-zA-Z0-9_-]+" title="Apenas letras, numeros, hifen e underscore">
+        <select name="type" class="select w-48">
+          <option value="standard">Standard</option>
+          <option value="fifo">FIFO</option>
+        </select>
+        <button type="submit" class="btn-primary">Criar Fila</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Queues List -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="panel-title">Filas</h2>
+      <span id="queue-count" class="panel-count">0</span>
+    </div>
+    <div class="card-body" id="queues-list">
+      <div class="flex items-center justify-center py-8">
+        <div class="spinner"></div>
+        <span class="ml-3 text-muted">Carregando filas...</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const { apiUrl, request, showToast, handleDelete, formatTimestamp, escapeHtml, showEmpty, showError } = window.LocalStackAdmin;
+
+async function loadQueues() {
+  const container = document.getElementById('queues-list');
+
+  try {
+    const data = await request('/api/sqs/queues');
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    const queues = data.items || [];
+    document.getElementById('queue-count').textContent = queues.length;
+
+    if (queues.length === 0) {
+      showEmpty(container, 'Nenhuma fila encontrada. Crie uma fila acima.');
+      return;
+    }
+
+    container.innerHTML = queues.map(queue => `
+      <div class="resource-item">
+        <div class="flex items-center gap-3">
+          <svg class="w-6 h-6 text-brand flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
+          </svg>
+          <div>
+            <a href="${basePath}/services/sqs/${encodeURIComponent(queue.name)}" class="resource-title text-brand hover:underline">${escapeHtml(queue.name)}</a>
+            <p class="resource-copy">${queue.messages} mensagens${queue.inflight ? `, ${queue.inflight} em processamento` : ''}</p>
+          </div>
+        </div>
+        <div class="item-actions">
+          <button class="btn-danger" data-delete="queue" data-name="${escapeHtml(queue.name)}" data-url="${escapeHtml(queue.url)}">Excluir</button>
+        </div>
+      </div>
+    `).join('');
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+// Create queue
+document.getElementById('create-queue-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const name = form.name.value.trim();
+  const type = form.type.value;
+
+  if (!name) return;
+
+  let queueName = name;
+  const attributes = {};
+
+  if (type === 'fifo') {
+    if (!queueName.endsWith('.fifo')) {
+      queueName += '.fifo';
+    }
+    attributes.FifoQueue = 'true';
+  }
+
+  try {
+    await request('/api/sqs/queues', {
+      method: 'POST',
+      body: JSON.stringify({ name: queueName, attributes })
+    });
+
+    showToast('Fila criada com sucesso');
+    form.reset();
+    loadQueues();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+});
+
+// Delete queue
+document.addEventListener('click', async (e) => {
+  const deleteBtn = e.target.closest('[data-delete="queue"]');
+  if (!deleteBtn) return;
+
+  e.preventDefault();
+
+  const confirmed = await handleDelete({
+    resourceType: 'Fila',
+    resourceName: deleteBtn.dataset.name,
+    endpoint: '/api/sqs/queues',
+    method: 'DELETE',
+    body: { url: deleteBtn.dataset.url }
+  });
+
+  if (confirmed) {
+    loadQueues();
+  }
+});
+
+// Initial load
+loadQueues();
+</script>
+{% endblock %}

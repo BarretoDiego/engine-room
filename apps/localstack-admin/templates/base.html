@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="pt-BR" class="scrollbar-thin">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block title %}LocalStack Console{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('admin.static', filename='dist.css') }}" />
+    <style>
+      /* Additional inline styles for base layout */
+      .sidebar-collapsed { width: 64px; }
+      .sidebar-collapsed .sidebar-text { display: none; }
+      .sidebar-collapsed .sidebar-section { text-align: center; padding-left: 0; padding-right: 0; }
+      .main-content-collapsed { margin-left: 64px; }
+    </style>
+  </head>
+  <body class="min-h-screen text-ink">
+    <script>
+      window.LOCALSTACK_ADMIN = {
+        basePath: {{ base_path|tojson }},
+        localstackPublicUrl: {{ localstack_public_url|tojson }},
+        swaggerUrl: {{ swagger_url|tojson }}
+      };
+    </script>
+
+    <!-- Mobile menu button -->
+    <button id="mobile-menu-btn" class="lg:hidden fixed top-4 left-4 z-50 btn-secondary btn-icon">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+      </svg>
+    </button>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="sidebar fixed left-0 top-0 h-screen w-64 bg-panel border-r border-line backdrop-blur-xl overflow-y-auto z-40 transform -translate-x-full lg:translate-x-0 transition-transform duration-300">
+      <!-- Logo -->
+      <div class="p-5 border-b border-line">
+        <a href="{{ url_for('admin.index') }}" class="flex items-center gap-3 no-underline">
+          <div class="w-10 h-10 rounded-xl bg-brand flex items-center justify-center">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
+            </svg>
+          </div>
+          <div class="sidebar-text">
+            <h1 class="m-0 text-lg font-bold text-ink">LocalStack</h1>
+            <p class="m-0 text-xs text-muted">Console</p>
+          </div>
+        </a>
+      </div>
+
+      <!-- Navigation -->
+      <nav class="p-3">
+        <!-- Dashboard -->
+        <a href="{{ url_for('admin.index') }}" class="sidebar-link {% if request.endpoint == 'admin.index' %}sidebar-link-active{% endif %}">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path>
+          </svg>
+          <span class="sidebar-text">Dashboard</span>
+        </a>
+
+        <!-- Storage Section -->
+        <p class="sidebar-section sidebar-text">Storage</p>
+        <a href="{{ url_for('admin.s3_list') }}" class="sidebar-link {% if 's3' in request.endpoint|default('') %}sidebar-link-active{% endif %}">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"></path>
+          </svg>
+          <span class="sidebar-text">S3 Buckets</span>
+        </a>
+
+        <!-- Messaging Section -->
+        <p class="sidebar-section sidebar-text">Messaging</p>
+        <a href="{{ url_for('admin.sqs_list') }}" class="sidebar-link {% if 'sqs' in request.endpoint|default('') %}sidebar-link-active{% endif %}">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
+          </svg>
+          <span class="sidebar-text">SQS Queues</span>
+        </a>
+        <a href="{{ url_for('admin.sns_list') }}" class="sidebar-link {% if 'sns' in request.endpoint|default('') %}sidebar-link-active{% endif %}">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path>
+          </svg>
+          <span class="sidebar-text">SNS Topics</span>
+        </a>
+
+        <!-- Databases Section -->
+        <p class="sidebar-section sidebar-text">Databases</p>
+        <a href="{{ url_for('admin.dynamodb_list') }}" class="sidebar-link {% if 'dynamodb' in request.endpoint|default('') %}sidebar-link-active{% endif %}">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"></path>
+          </svg>
+          <span class="sidebar-text">DynamoDB</span>
+        </a>
+
+        <!-- Compute Section -->
+        <p class="sidebar-section sidebar-text">Compute</p>
+        <a href="{{ url_for('admin.lambda_list') }}" class="sidebar-link {% if 'lambda' in request.endpoint|default('') %}sidebar-link-active{% endif %}">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+          </svg>
+          <span class="sidebar-text">Lambda</span>
+        </a>
+        <a href="{{ url_for('admin.ecs_list') }}" class="sidebar-link {% if 'ecs' in request.endpoint|default('') %}sidebar-link-active{% endif %}">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
+          </svg>
+          <span class="sidebar-text">ECS Clusters</span>
+        </a>
+        <a href="{{ url_for('admin.ecr_list') }}" class="sidebar-link {% if 'ecr' in request.endpoint|default('') %}sidebar-link-active{% endif %}">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+          </svg>
+          <span class="sidebar-text">ECR Repos</span>
+        </a>
+
+        <!-- Networking Section -->
+        <p class="sidebar-section sidebar-text">Networking</p>
+        <a href="{{ url_for('admin.apigateway_list') }}" class="sidebar-link {% if 'apigateway' in request.endpoint|default('') %}sidebar-link-active{% endif %}">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+          </svg>
+          <span class="sidebar-text">API Gateway</span>
+        </a>
+        <a href="{{ url_for('admin.route53_list') }}" class="sidebar-link {% if 'route53' in request.endpoint|default('') %}sidebar-link-active{% endif %}">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+          </svg>
+          <span class="sidebar-text">Route 53</span>
+        </a>
+
+        <!-- Security Section -->
+        <p class="sidebar-section sidebar-text">Security</p>
+        <a href="{{ url_for('admin.iam_list') }}" class="sidebar-link {% if 'iam' in request.endpoint|default('') %}sidebar-link-active{% endif %}">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+          </svg>
+          <span class="sidebar-text">IAM</span>
+        </a>
+        <a href="{{ url_for('admin.secretsmanager_list') }}" class="sidebar-link {% if 'secretsmanager' in request.endpoint|default('') %}sidebar-link-active{% endif %}">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+          </svg>
+          <span class="sidebar-text">Secrets</span>
+        </a>
+        <a href="{{ url_for('admin.kms_list') }}" class="sidebar-link {% if 'kms' in request.endpoint|default('') %}sidebar-link-active{% endif %}">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path>
+          </svg>
+          <span class="sidebar-text">KMS</span>
+        </a>
+
+        <!-- Monitoring Section -->
+        <p class="sidebar-section sidebar-text">Monitoring</p>
+        <a href="{{ url_for('admin.cloudwatch_list') }}" class="sidebar-link {% if 'cloudwatch' in request.endpoint|default('') %}sidebar-link-active{% endif %}">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+          </svg>
+          <span class="sidebar-text">CloudWatch</span>
+        </a>
+
+        <!-- Events Section -->
+        <p class="sidebar-section sidebar-text">Events</p>
+        <a href="{{ url_for('admin.eventbridge_list') }}" class="sidebar-link {% if 'eventbridge' in request.endpoint|default('') %}sidebar-link-active{% endif %}">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+          </svg>
+          <span class="sidebar-text">EventBridge</span>
+        </a>
+
+        <!-- Infrastructure Section -->
+        <p class="sidebar-section sidebar-text">Infrastructure</p>
+        <a href="{{ url_for('admin.cloudformation_list') }}" class="sidebar-link {% if 'cloudformation' in request.endpoint|default('') %}sidebar-link-active{% endif %}">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
+          </svg>
+          <span class="sidebar-text">CloudFormation</span>
+        </a>
+      </nav>
+
+      <!-- User section -->
+      <div class="absolute bottom-0 left-0 right-0 p-3 border-t border-line bg-panel">
+        <form method="post" action="{{ url_for('admin.logout') }}" class="m-0">
+          <button type="submit" class="sidebar-link w-full text-left">
+            <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path>
+            </svg>
+            <span class="sidebar-text">Sair</span>
+          </button>
+        </form>
+      </div>
+    </aside>
+
+    <!-- Overlay for mobile -->
+    <div id="sidebar-overlay" class="fixed inset-0 bg-black/50 z-30 hidden lg:hidden"></div>
+
+    <!-- Main content -->
+    <main class="lg:ml-64 min-h-screen p-4 lg:p-6 pt-16 lg:pt-6">
+      <!-- Header -->
+      <header class="flex justify-between items-center mb-6">
+        <div>
+          <h1 class="m-0 text-2xl lg:text-3xl font-bold text-ink tracking-tight">{% block page_title %}Dashboard{% endblock %}</h1>
+          {% if page_description %}<p class="m-0 mt-1 text-muted">{{ page_description }}</p>{% endif %}
+        </div>
+        <div class="flex items-center gap-3">
+          <!-- Dark mode toggle -->
+          <button id="dark-mode-toggle" class="btn-secondary btn-icon" title="Toggle dark mode">
+            <svg class="w-5 h-5 dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+            </svg>
+            <svg class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+            </svg>
+          </button>
+          <!-- Refresh button -->
+          <button id="refresh-btn" class="btn-primary btn-icon" title="Refresh">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+            </svg>
+          </button>
+          <!-- External links -->
+          <a href="{{ swagger_url }}" target="_blank" rel="noreferrer" class="btn-secondary" title="Swagger API">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
+            </svg>
+            <span class="hidden sm:inline ml-2">Swagger</span>
+          </a>
+        </div>
+      </header>
+
+      <!-- Flash message -->
+      <div id="flash" class="flash hidden mb-4"></div>
+
+      <!-- Page content -->
+      <div id="page-content">
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+
+    <!-- Toast container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Modal container -->
+    <div id="modal-container"></div>
+
+    <script src="{{ url_for('admin.static', filename='js/app.js') }}" defer></script>
+    <script>
+      // Mobile menu toggle
+      const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+      const sidebar = document.getElementById('sidebar');
+      const sidebarOverlay = document.getElementById('sidebar-overlay');
+
+      if (mobileMenuBtn) {
+        mobileMenuBtn.addEventListener('click', () => {
+          sidebar.classList.toggle('-translate-x-full');
+          sidebarOverlay.classList.toggle('hidden');
+        });
+      }
+
+      if (sidebarOverlay) {
+        sidebarOverlay.addEventListener('click', () => {
+          sidebar.classList.add('-translate-x-full');
+          sidebarOverlay.classList.add('hidden');
+        });
+      }
+
+      // Dark mode toggle
+      const darkModeToggle = document.getElementById('dark-mode-toggle');
+      const html = document.documentElement;
+
+      // Check for saved preference or system preference
+      if (localStorage.getItem('darkMode') === 'true' ||
+          (!localStorage.getItem('darkMode') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        html.classList.add('dark');
+      }
+
+      if (darkModeToggle) {
+        darkModeToggle.addEventListener('click', () => {
+          html.classList.toggle('dark');
+          localStorage.setItem('darkMode', html.classList.contains('dark'));
+        });
+      }
+
+      // Refresh button
+      const refreshBtn = document.getElementById('refresh-btn');
+      if (refreshBtn) {
+        refreshBtn.addEventListener('click', () => {
+          location.reload();
+        });
+      }
+    </script>
+    {% block scripts %}{% endblock %}
+  </body>
+</html>

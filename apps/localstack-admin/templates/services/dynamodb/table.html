@@ -1,0 +1,475 @@
+{% extends "base.html" %}
+
+{% block title %}DynamoDB: {{ table_name }} - LocalStack Console{% endblock %}
+
+{% block page_title %}{{ table_name }}{% endblock %}
+
+{% block page_description %}DynamoDB Table{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Breadcrumb -->
+  <nav class="flex items-center gap-2 text-sm">
+    <a href="{{ url_for('admin.dynamodb_list') }}" class="text-brand hover:underline">DynamoDB Tables</a>
+    <svg class="w-4 h-4 text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+    </svg>
+    <span class="text-muted">{{ table_name }}</span>
+  </nav>
+
+  <!-- Table Stats -->
+  <div class="grid grid-cols-4 gap-4">
+    <div class="card p-4">
+      <span class="text-muted text-sm">Status</span>
+      <p id="stat-status" class="text-2xl font-bold text-brand font-mono mt-1">-</p>
+    </div>
+    <div class="card p-4">
+      <span class="text-muted text-sm">Itens</span>
+      <p id="stat-items" class="text-2xl font-bold text-ink font-mono mt-1">0</p>
+    </div>
+    <div class="card p-4">
+      <span class="text-muted text-sm">Tamanho</span>
+      <p id="stat-size" class="text-2xl font-bold text-ink font-mono mt-1">0 B</p>
+    </div>
+    <div class="card p-4">
+      <span class="text-muted text-sm">GSI</span>
+      <p id="stat-gsi" class="text-2xl font-bold text-ink font-mono mt-1">0</p>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab tab-active" data-tab="items">Itens</button>
+    <button class="tab" data-tab="query">Query</button>
+    <button class="tab" data-tab="schema">Schema</button>
+  </div>
+
+  <!-- Items Tab -->
+  <div data-tab-panel="items">
+    <!-- Add Item -->
+    <div class="card mb-4">
+      <div class="card-header">
+        <h2 class="panel-title">Adicionar Item</h2>
+      </div>
+      <div class="card-body">
+        <form id="add-item-form" class="space-y-4">
+          <div id="key-fields"></div>
+          <div>
+            <label class="label">Atributos (JSON)</label>
+            <textarea name="attributes" class="textarea font-mono text-sm w-full" rows="8" placeholder='{"name": "John", "age": 30}'></textarea>
+          </div>
+          <button type="submit" class="btn-primary">Adicionar Item</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Items List -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="panel-title">Itens</h2>
+        <div class="flex gap-2">
+          <button id="refresh-items" class="btn-secondary btn-sm">Atualizar</button>
+        </div>
+      </div>
+      <div class="card-body" id="items-list">
+        <div class="flex items-center justify-center py-8">
+          <div class="spinner"></div>
+          <span class="ml-3 text-muted">Carregando itens...</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Query Tab -->
+  <div data-tab-panel="query" class="hidden">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="panel-title">Query</h2>
+      </div>
+      <div class="card-body">
+        <form id="query-form" class="space-y-4">
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="label">Partition Key Value</label>
+              <input type="text" name="partition_value" class="input" placeholder="Valor da partition key" required>
+            </div>
+            <div>
+              <label class="label">Sort Key Value (opcional)</label>
+              <input type="text" name="sort_value" class="input" placeholder="Valor da sort key">
+            </div>
+          </div>
+          <div>
+            <label class="label">Filter Expression (opcional)</label>
+            <input type="text" name="filter" class="input" placeholder="attribute_name = :value">
+          </div>
+          <div>
+            <label class="label">Expression Values (JSON)</label>
+            <textarea name="values" class="textarea font-mono text-sm" rows="3" placeholder='{":value": "some value"}'></textarea>
+          </div>
+          <button type="submit" class="btn-primary">Executar Query</button>
+        </form>
+
+        <div id="query-results" class="mt-6 hidden">
+          <h3 class="font-semibold mb-2">Resultados</h3>
+          <pre id="query-output" class="code-block max-h-96 overflow-auto"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Schema Tab -->
+  <div data-tab-panel="schema" class="hidden">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="panel-title">Schema da Tabela</h2>
+      </div>
+      <div class="card-body" id="schema-content">
+        <div class="flex items-center justify-center py-8">
+          <div class="spinner"></div>
+          <span class="ml-3 text-muted">Carregando schema...</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const { apiUrl, request, showToast, escapeHtml, showEmpty, showError, syntaxHighlightJson, formatBytes, initTabs } = window.LocalStackAdmin;
+
+const tableName = {{ table_name|tojson }};
+let tableInfo = null;
+let currentItems = [];
+
+// Initialize tabs
+initTabs(document.body);
+
+// Load table info
+async function loadTableInfo() {
+  try {
+    const data = await request(`/api/dynamodb/tables/${encodeURIComponent(tableName)}`);
+
+    if (data.error) {
+      showToast(data.error, 'error');
+      return;
+    }
+
+    tableInfo = data;
+
+    // Update stats
+    document.getElementById('stat-status').textContent = data.status || 'ACTIVE';
+    document.getElementById('stat-items').textContent = data.item_count || 0;
+    document.getElementById('stat-size').textContent = formatBytes(data.size_bytes || 0);
+    document.getElementById('stat-gsi').textContent = (data.gsi || []).length;
+
+    // Generate key fields form
+    const keyFields = document.getElementById('key-fields');
+    if (data.keys && data.keys.length > 0) {
+      keyFields.innerHTML = `
+        <h3 class="font-semibold mb-2">Chave Primaria</h3>
+        <div class="grid grid-cols-2 gap-4">
+          ${data.keys.map(key => `
+            <div>
+              <label class="label">${escapeHtml(key.name)} (${key.type}) - ${key.kind}</label>
+              <input type="text" name="key_${escapeHtml(key.name)}" class="input" required>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    // Load schema
+    loadSchema();
+
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+// Load items
+async function loadItems() {
+  const container = document.getElementById('items-list');
+
+  try {
+    const data = await request(`/api/dynamodb/tables/${encodeURIComponent(tableName)}/items?limit=50`);
+
+    if (data.error) {
+      showError(container, data.error);
+      return;
+    }
+
+    currentItems = data.items || [];
+
+    if (currentItems.length === 0) {
+      showEmpty(container, 'Nenhum item encontrado. Adicione itens acima.');
+      return;
+    }
+
+    container.innerHTML = currentItems.map((item, index) => `
+      <div class="resource-item">
+        <div class="flex items-center gap-3">
+          <svg class="w-6 h-6 text-brand flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+          </svg>
+          <div>
+            <button class="resource-title text-left hover:text-brand" onclick="showItemDetail(${index})">${getItemTitle(item)}</button>
+            <p class="resource-copy">${Object.keys(item).length} atributos</p>
+          </div>
+        </div>
+        <div class="item-actions">
+          <button class="btn-danger btn-sm" data-delete="item" data-index="${index}">Excluir</button>
+        </div>
+      </div>
+    `).join('');
+
+  } catch (error) {
+    showError(container, error.message);
+  }
+}
+
+function getItemTitle(item) {
+  if (tableInfo?.keys) {
+    const keyValues = tableInfo.keys.map(k => item[k.name]);
+    return keyValues.filter(v => v).join(' / ') || 'Item';
+  }
+  return 'Item';
+}
+
+function showItemDetail(index) {
+  const item = currentItems[index];
+  if (!item) return;
+
+  const modal = document.createElement('div');
+  modal.className = 'modal-backdrop';
+  modal.innerHTML = `
+    <div class="modal max-w-4xl">
+      <div class="modal-header">
+        <h2 class="panel-title">Detalhes do Item</h2>
+        <button class="btn-ghost btn-icon modal-close">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <pre class="code-block max-h-96 overflow-auto">${syntaxHighlightJson(item)}</pre>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary modal-close">Fechar</button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('modal-container').appendChild(modal);
+  modal.querySelectorAll('.modal-close').forEach(btn => {
+    btn.addEventListener('click', () => modal.remove());
+  });
+}
+
+// Load schema
+function loadSchema() {
+  const container = document.getElementById('schema-content');
+
+  if (!tableInfo) {
+    showEmpty(container, 'Informacoes da tabela nao disponiveis.');
+    return;
+  }
+
+  container.innerHTML = `
+    <div class="space-y-6">
+      <div>
+        <h3 class="font-semibold mb-2">Chaves</h3>
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Nome</th>
+              <th>Tipo</th>
+              <th>Tipo de Chave</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${(tableInfo.keys || []).map(key => `
+              <tr>
+                <td class="font-mono">${escapeHtml(key.name)}</td>
+                <td class="font-mono">${escapeHtml(key.type)}</td>
+                <td>${escapeHtml(key.kind)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      ${tableInfo.gsi && tableInfo.gsi.length > 0 ? `
+        <div>
+          <h3 class="font-semibold mb-2">Global Secondary Indexes</h3>
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>Chaves</th>
+                <th>Projection</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${tableInfo.gsi.map(gsi => `
+                <tr>
+                  <td class="font-mono">${escapeHtml(gsi.name)}</td>
+                  <td>${gsi.keys?.map(k => `${k.name}:${k.type}`).join(', ') || '-'}</td>
+                  <td>${escapeHtml(gsi.projection || 'ALL')}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      ` : ''}
+
+      <div>
+        <h3 class="font-semibold mb-2">Informacoes Gerais</h3>
+        <table class="table">
+          <tbody>
+            <tr><td>ARN</td><td class="font-mono">${escapeHtml(tableInfo.arn || '-')}</td></tr>
+            <tr><td>Status</td><td>${escapeHtml(tableInfo.status || 'ACTIVE')}</td></tr>
+            <tr><td>Billing Mode</td><td>${escapeHtml(tableInfo.billing_mode || 'PAY_PER_REQUEST')}</td></tr>
+            <tr><td>Criado em</td><td>${tableInfo.created || '-'}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+// Add item
+document.getElementById('add-item-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+
+  const item = {};
+
+  // Add key values
+  if (tableInfo?.keys) {
+    tableInfo.keys.forEach(key => {
+      const input = form[`key_${key.name}`];
+      if (input && input.value) {
+        item[key.name] = input.value;
+      }
+    });
+  }
+
+  // Add attributes
+  const attributesStr = form.attributes.value.trim();
+  if (attributesStr) {
+    try {
+      const attributes = JSON.parse(attributesStr);
+      Object.assign(item, attributes);
+    } catch (e) {
+      showToast('Atributos invalidos: JSON mal formatado', 'error');
+      return;
+    }
+  }
+
+  try {
+    await request(`/api/dynamodb/tables/${encodeURIComponent(tableName)}/items`, {
+      method: 'POST',
+      body: JSON.stringify(item)
+    });
+
+    showToast('Item adicionado com sucesso');
+    form.reset();
+    loadItems();
+    loadTableInfo();
+
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+});
+
+// Delete item
+document.addEventListener('click', async (e) => {
+  const deleteBtn = e.target.closest('[data-delete="item"]');
+  if (!deleteBtn) return;
+
+  e.preventDefault();
+
+  const index = parseInt(deleteBtn.dataset.index);
+  const item = currentItems[index];
+
+  if (!item) return;
+
+  const confirmed = await handleDelete({
+    resourceType: 'Item',
+    resourceName: getItemTitle(item),
+    endpoint: `/api/dynamodb/tables/${encodeURIComponent(tableName)}/items`,
+    method: 'DELETE',
+    body: item
+  });
+
+  if (confirmed) {
+    loadItems();
+    loadTableInfo();
+  }
+});
+
+// Query form
+document.getElementById('query-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+
+  const partitionValue = form.partition_value.value;
+  const sortValue = form.sort_value.value;
+  const filter = form.filter.value.trim();
+  const valuesStr = form.values.value.trim();
+
+  if (!tableInfo?.keys?.[0]) {
+    showToast('Informacoes da tabela nao disponiveis', 'error');
+    return;
+  }
+
+  const partitionKey = tableInfo.keys[0].name;
+  const keyCondition = `#${partitionKey} = :pk`;
+  const expressionValues = { ':pk': partitionValue };
+
+  if (sortValue && tableInfo.keys[1]) {
+    const sortKey = tableInfo.keys[1].name;
+    expressionValues[':sk'] = sortValue;
+  }
+
+  if (valuesStr) {
+    try {
+      const extraValues = JSON.parse(valuesStr);
+      Object.assign(expressionValues, extraValues);
+    } catch (e) {
+      showToast('Expression values invalidos', 'error');
+      return;
+    }
+  }
+
+  try {
+    const data = await request(`/api/dynamodb/tables/${encodeURIComponent(tableName)}/query`, {
+      method: 'POST',
+      body: JSON.stringify({
+        key_condition: keyCondition,
+        expression_values: expressionValues,
+        filter_expression: filter || undefined
+      })
+    });
+
+    const resultsDiv = document.getElementById('query-results');
+    const output = document.getElementById('query-output');
+
+    resultsDiv.classList.remove('hidden');
+    output.innerHTML = syntaxHighlightJson(data);
+
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+});
+
+// Refresh items
+document.getElementById('refresh-items').addEventListener('click', () => {
+  loadItems();
+});
+
+// Initial load
+loadTableInfo();
+loadItems();
+</script>
+{% endblock %}
