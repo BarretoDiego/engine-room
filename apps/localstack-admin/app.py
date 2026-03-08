@@ -1154,15 +1154,6 @@ def api_get_secret(secret_id):
         return handle_service_error(exc)
 
 
-@admin.get("/api/secretsmanager/secrets/<secret_id>/value")
-@login_required
-def api_get_secret_value(secret_id):
-    try:
-        return jsonify(get_secretsmanager_service().get_secret_value(secret_id))
-    except Exception as exc:
-        return handle_service_error(exc)
-
-
 @admin.post("/api/secretsmanager/secrets")
 @login_required
 def api_create_secret():
@@ -1176,18 +1167,6 @@ def api_create_secret():
         secret_binary = data.get("secret_binary")
         description = data.get("description", "")
         return jsonify(get_secretsmanager_service().create_secret(name, secret_string, secret_binary, description))
-    except Exception as exc:
-        return handle_service_error(exc)
-
-
-@admin.put("/api/secretsmanager/secrets/<secret_id>/value")
-@login_required
-def api_put_secret_value(secret_id):
-    data = request_data()
-    try:
-        secret_string = data.get("secret_string")
-        secret_binary = data.get("secret_binary")
-        return jsonify(get_secretsmanager_service().put_secret_value(secret_id, secret_string, secret_binary))
     except Exception as exc:
         return handle_service_error(exc)
 
@@ -1288,15 +1267,6 @@ def api_describe_cluster(cluster_name):
     try:
         clusters = get_ecs_service().describe_clusters([cluster_name])
         return jsonify(clusters[0] if clusters else {})
-    except Exception as exc:
-        return handle_service_error(exc)
-
-
-@admin.get("/api/ecs/task-definitions")
-@login_required
-def api_list_task_definitions():
-    try:
-        return jsonify(get_ecs_service().list_task_definitions())
     except Exception as exc:
         return handle_service_error(exc)
 
