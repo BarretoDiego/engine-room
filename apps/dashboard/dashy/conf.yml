@@ -164,10 +164,10 @@ sections:
           - "chat"
           - "ai"
       -
-        title: "Convex Local"
-        description: "Backend as a Service local com database, auth, functions e subscriptions em tempo real. — Local: http://127.0.0.1:3210"
-        icon: "fas fa-server"
-        url: "https://convex.homelab.example.com"
+        title: "Convex"
+        description: "Backend as a Service SaaS gerenciado com database, auth, functions e subscriptions em tempo real. — Local: https://dashboard.convex.dev"
+        icon: "https://cdn.jsdelivr.net/gh/devicons/devicon/icons/postgresql/postgresql-original.svg"
+        url: "https://dashboard.convex.dev"
         target: "newtab"
         tags:
           - "convex"
@@ -557,10 +557,10 @@ sections:
           - "gpu"
           - "ai"
       -
-        title: "Convex Local"
-        description: "Backend as a Service local com database, auth, functions e subscriptions em tempo real. — Local: http://127.0.0.1:3210"
-        icon: "fas fa-server"
-        url: "https://convex.homelab.example.com"
+        title: "Convex"
+        description: "Backend as a Service SaaS gerenciado com database, auth, functions e subscriptions em tempo real. — Local: https://dashboard.convex.dev"
+        icon: "https://cdn.jsdelivr.net/gh/devicons/devicon/icons/postgresql/postgresql-original.svg"
+        url: "https://dashboard.convex.dev"
         target: "newtab"
         tags:
           - "convex"
