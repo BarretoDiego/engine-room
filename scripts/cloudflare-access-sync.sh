@@ -245,15 +245,6 @@ load_access_apps() {
   printf '%s' "${ACCESS_APPS_CACHE}"
 }
 
-load_hostname_routes() {
-  if [[ -z "${HOSTNAME_ROUTES_CACHE}" ]]; then
-    HOSTNAME_ROUTES_CACHE="$(
-      cf_api_json GET "/accounts/$(account_id)/zerotrust/routes/hostname?per_page=1000"
-    )"
-  fi
-  printf '%s' "${HOSTNAME_ROUTES_CACHE}"
-}
-
 load_reusable_policies() {
   if [[ -z "${REUSABLE_POLICIES_CACHE}" ]]; then
     REUSABLE_POLICIES_CACHE="$(
@@ -272,33 +263,6 @@ load_service_tokens() {
   printf '%s' "${SERVICE_TOKENS_CACHE}"
 }
 
-load_device_includes() {
-  if [[ -z "${DEVICE_INCLUDES_CACHE}" ]]; then
-    DEVICE_INCLUDES_CACHE="$(
-      cf_api_json GET "/accounts/$(account_id)/devices/policy/include"
-    )"
-  fi
-  printf '%s' "${DEVICE_INCLUDES_CACHE}"
-}
-
-load_device_excludes() {
-  if [[ -z "${DEVICE_EXCLUDES_CACHE}" ]]; then
-    DEVICE_EXCLUDES_CACHE="$(
-      cf_api_json GET "/accounts/$(account_id)/devices/policy/exclude"
-    )"
-  fi
-  printf '%s' "${DEVICE_EXCLUDES_CACHE}"
-}
-
-load_device_fallbacks() {
-  if [[ -z "${DEVICE_FALLBACKS_CACHE}" ]]; then
-    DEVICE_FALLBACKS_CACHE="$(
-      cf_api_json GET "/accounts/$(account_id)/devices/policy/fallback_domains"
-    )"
-  fi
-  printf '%s' "${DEVICE_FALLBACKS_CACHE}"
-}
-
 find_public_app_by_domain() {
   local domain="$1"
   load_access_apps | jq -c --arg domain "${domain}" '
@@ -311,7 +275,7 @@ find_private_app_by_name() {
   local name="$1"
   load_access_apps | jq -c --arg name "${name}" '
     .result[]
-    | select((.name // "") == $name and (.type // "") == "self_hosted" and (.destinations // []) | length > 0)
+    | select((.name // "") == $name and (.type // "") == "self_hosted" and ((.destinations // []) | length > 0))
   ' | head -n 1
 }
 
@@ -331,14 +295,6 @@ find_service_token_by_name() {
   ' | head -n 1
 }
 
-find_hostname_route_by_hostname() {
-  local hostname="$1"
-  load_hostname_routes | jq -c --arg hostname "${hostname}" '
-    .result[]
-    | select((.hostname // "") == $hostname)
-  ' | head -n 1
-}
-
 load_app_policies() {
   local app_id="$1"
   cf_api_json GET "/accounts/$(account_id)/access/apps/${app_id}/policies?per_page=1000"
@@ -349,8 +305,6 @@ normalize_app_payload() {
     name,
     type,
     domain: (.domain // null),
-    destinations: (.destinations // []),
-    allow_authenticate_via_warp: (.allow_authenticate_via_warp // false),
     app_launcher_visible: (.app_launcher_visible // false),
     session_duration: (.session_duration // null)
   }'
@@ -468,7 +422,6 @@ private_app_payload() {
     '{
       name: $name,
       type: "self_hosted",
-      allow_authenticate_via_warp: true,
       app_launcher_visible: false,
       session_duration: $session,
       destinations: [
@@ -929,86 +882,7 @@ ensure_hostname_route() {
   fi
 }
 
-sync_warp_defaults() {
-  local current_includes current_excludes current_fallbacks desired_includes desired_excludes desired_fallbacks
 
-  current_includes="$(load_device_includes | jq -c '.result')"
-  current_excludes="$(load_device_excludes | jq -c '.result')"
-  current_fallbacks="$(load_device_fallbacks | jq -c '.result')"
-
-  desired_includes="$(
-    jq -nc \
-      --argjson current "${current_includes}" \
-      --argjson required "$(jq '.warp.required_includes' "${MANIFEST_PATH}")" \
-      '$current + $required | unique_by(.address) | sort_by(.address)'
-  )"
-
-  desired_excludes="$(
-    jq -nc \
-      --argjson current "${current_excludes}" \
-      --argjson required "$(jq '.warp.required_includes' "${MANIFEST_PATH}")" \
-      '
-        $current
-        | map(select(
-            .address as $address
-            | ($required | any(.address == $address)) | not
-          ))
-        | sort_by(.address)
-      '
-  )"
-
-  desired_fallbacks="$(
-    jq -nc \
-      --argjson current "${current_fallbacks}" \
-      --argjson disallowed "$(jq '.warp.remove_fallback_suffixes' "${MANIFEST_PATH}")" \
-      '
-        $current
-        | map(select(
-            .suffix as $suffix
-            | ($disallowed | any(. == $suffix)) | not
-          ))
-        | sort_by(.suffix)
-      '
-  )"
-
-  if [[ "$(jq -cS . <<<"${current_includes}")" != "$(jq -cS . <<<"${desired_includes}")" ]]; then
-    if [[ "${MODE}" == "verify" ]]; then
-      fail "WARP include list drift detected"
-    elif [[ "${MODE}" == "plan" ]]; then
-      record_action "Update WARP include routes"
-    else
-      cf_api_json PUT "/accounts/$(account_id)/devices/policy/include" "${desired_includes}" >/dev/null
-      DEVICE_INCLUDES_CACHE=""
-      record_action "Updated WARP include routes"
-    fi
-  fi
-
-  if [[ "$(jq -cS . <<<"${current_excludes}")" != "$(jq -cS . <<<"${desired_excludes}")" ]]; then
-    if [[ "${MODE}" == "verify" ]]; then
-      fail "WARP exclude list drift detected"
-    elif [[ "${MODE}" == "plan" ]]; then
-      record_action "Update WARP exclude routes"
-    else
-      cf_api_json PUT "/accounts/$(account_id)/devices/policy/exclude" "${desired_excludes}" >/dev/null
-      DEVICE_EXCLUDES_CACHE=""
-      record_action "Updated WARP exclude routes"
-    fi
-  fi
-
-  if [[ "$(jq -cS . <<<"${current_fallbacks}")" != "$(jq -cS . <<<"${desired_fallbacks}")" ]]; then
-    if [[ "${MODE}" == "verify" ]]; then
-      fail "WARP fallback domain list drift detected"
-    elif [[ "${MODE}" == "plan" ]]; then
-      record_action "Update WARP fallback domain list"
-    else
-      cf_api_json PUT "/accounts/$(account_id)/devices/policy/fallback_domains" "$(
-        jq -nc --argjson domains "${desired_fallbacks}" '{domains: $domains}'
-      )" >/dev/null
-      DEVICE_FALLBACKS_CACHE=""
-      record_action "Updated WARP fallback domain list"
-    fi
-  fi
-}
 
 validate_manifest() {
   local tmp_config tmp_manifest
@@ -1118,7 +992,6 @@ sync_private_apps() {
 
   while IFS=$'\t' read -r name hostname l4_protocol port_range; do
     [[ -z "${name}" ]] && continue
-    ensure_hostname_route "${hostname}"
     app_id="$(ensure_private_app "${name}" "${hostname}" "${l4_protocol}" "${port_range}" || true)"
     if [[ -n "${app_id}" ]]; then
       sync_human_only_policies "${app_id}"
@@ -1134,7 +1007,6 @@ run_sync() {
   sync_public_api_apps
   sync_public_client_apps
   sync_private_apps
-  sync_warp_defaults
 }
 
 main() {
