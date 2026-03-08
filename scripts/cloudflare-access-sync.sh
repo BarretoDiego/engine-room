@@ -435,6 +435,25 @@ private_app_payload() {
     }'
 }
 
+bypass_app_policy_payload() {
+  jq -nc \
+    --arg name "$(policy_prefix)public bypass" \
+    --arg session "$(session_duration)" \
+    '{
+      name: $name,
+      decision: "bypass",
+      include: [
+        {
+          everyone: {}
+        }
+      ],
+      exclude: [],
+      require: [],
+      precedence: 10,
+      session_duration: $session
+    }'
+}
+
 route_payload() {
   local hostname="$1"
   jq -nc \
@@ -767,6 +786,17 @@ sync_human_only_policies() {
   cleanup_managed_app_policies "${app_id}" "${human_policy_name}"
 }
 
+sync_bypass_only_policies() {
+  local app_id="$1"
+  local bypass_policy_json bypass_policy_name
+
+  bypass_policy_json="$(bypass_app_policy_payload)"
+  bypass_policy_name="$(jq -r '.name' <<<"${bypass_policy_json}")"
+
+  ensure_app_policy "${app_id}" "${bypass_policy_json}"
+  cleanup_managed_app_policies "${app_id}" "${bypass_policy_name}"
+}
+
 sync_human_and_service_policies() {
   local app_id="$1"
   local token_id="$2"
@@ -974,17 +1004,25 @@ sync_public_api_apps() {
 }
 
 sync_public_client_apps() {
-  local name domain app_id
+  local name domain bypass app_id
 
-  while IFS=$'\t' read -r name domain; do
+  while IFS=$'\t' read -r name domain bypass; do
     [[ -z "${name}" ]] && continue
     app_id="$(ensure_public_app "${name}" "${domain}" false || true)"
     if [[ -n "${app_id}" ]]; then
-      sync_human_only_policies "${app_id}"
+      if [[ "${bypass}" == "true" ]]; then
+        sync_bypass_only_policies "${app_id}"
+      else
+        sync_human_only_policies "${app_id}"
+      fi
     elif [[ "${MODE}" == "plan" ]]; then
-      record_action "Create human allow policy set for ${domain} after app creation"
+      if [[ "${bypass}" == "true" ]]; then
+        record_action "Create bypass policy for ${domain} after app creation"
+      else
+        record_action "Create human allow policy set for ${domain} after app creation"
+      fi
     fi
-  done < <(jq -r '.public_client_apps[] | [.name, .domain] | @tsv' "${MANIFEST_PATH}")
+  done < <(jq -r '.public_client_apps[] | [.name, .domain, (.bypass // false | tostring)] | @tsv' "${MANIFEST_PATH}")
 }
 
 sync_private_apps() {
