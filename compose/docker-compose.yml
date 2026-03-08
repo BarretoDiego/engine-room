@@ -9,7 +9,10 @@ services:
       - /srv/homelab/data/postgres:/var/lib/postgresql/data
     ports:
       - "127.0.0.1:5432:5432"
-    networks: [homelab]
+    networks:
+      homelab:
+        aliases:
+          - postgres.homelab.internal
 
   mysql:
     image: mysql:8.0
@@ -23,7 +26,10 @@ services:
       - /srv/homelab/init/mysql:/docker-entrypoint-initdb.d
     ports:
       - "127.0.0.1:3306:3306"
-    networks: [homelab]
+    networks:
+      homelab:
+        aliases:
+          - mysql.homelab.internal
 
   mongo:
     image: mongo:8
@@ -36,7 +42,10 @@ services:
       - /srv/homelab/init/mongo:/docker-entrypoint-initdb.d
     ports:
       - "127.0.0.1:27017:27017"
-    networks: [homelab]
+    networks:
+      homelab:
+        aliases:
+          - mongo.homelab.internal
 
   mongo-express:
     image: mongo-express:latest
@@ -62,7 +71,10 @@ services:
       - /srv/homelab/data/redis:/data
     ports:
       - "127.0.0.1:6379:6379"
-    networks: [homelab]
+    networks:
+      homelab:
+        aliases:
+          - redis.homelab.internal
 
   rabbitmq:
     image: rabbitmq:4-management
@@ -75,7 +87,10 @@ services:
     ports:
       - "127.0.0.1:5672:5672"
       - "127.0.0.1:15672:15672"
-    networks: [homelab]
+    networks:
+      homelab:
+        aliases:
+          - rabbitmq-amqp.homelab.internal
 
   localstack:
     image: localstack/localstack:latest
@@ -92,7 +107,10 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
     ports:
       - "127.0.0.1:4566:4566"
-    networks: [homelab]
+    networks:
+      homelab:
+        aliases:
+          - localstack.homelab.internal
 
   localstack-admin:
     build:
@@ -127,7 +145,10 @@ services:
     ports:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"
-    networks: [homelab]
+    networks:
+      homelab:
+        aliases:
+          - minio.homelab.internal
 
   pgadmin:
     image: dpage/pgadmin4:latest
@@ -220,20 +241,19 @@ services:
     networks: [homelab]
 
   homelab-dashboard:
-    image: nginx:alpine
+    image: lissy93/dashy:latest
     container_name: homelab-dashboard
     restart: unless-stopped
     volumes:
-      - /srv/homelab/apps/dashboard/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      - /srv/homelab/apps/dashboard/site:/usr/share/nginx/html:ro
+      - /srv/homelab/apps/dashboard/dashy/conf.yml:/app/user-data/conf.yml:ro
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz | grep -q '^ok$'"]
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/"]
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 10s
+      start_period: 180s
     ports:
-      - "127.0.0.1:3010:80"
+      - "127.0.0.1:3010:8080"
     networks: [homelab]
 
   portainer:

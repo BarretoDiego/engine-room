@@ -58,7 +58,10 @@ services:
     ports:
       - "127.0.0.1:6333:6333"
       - "127.0.0.1:6334:6334"
-    networks: [homelab]
+    networks:
+      homelab:
+        aliases:
+          - qdrant.homelab.internal
 
   node-exporter:
     image: quay.io/prometheus/node-exporter:latest
@@ -72,7 +75,10 @@ services:
       - /:/host:ro,rslave
     ports:
       - "127.0.0.1:9100:9100"
-    networks: [homelab]
+    networks:
+      homelab:
+        aliases:
+          - node-exporter.homelab.internal
 
   cadvisor:
     image: gcr.io/cadvisor/cadvisor:latest
@@ -88,7 +94,10 @@ services:
       - /dev/disk:/dev/disk:ro
     ports:
       - "127.0.0.1:9080:8080"
-    networks: [homelab]
+    networks:
+      homelab:
+        aliases:
+          - cadvisor.homelab.internal
 
   prometheus:
     image: prom/prometheus:latest
@@ -100,7 +109,10 @@ services:
       - /srv/homelab/data/prometheus:/prometheus
     ports:
       - "127.0.0.1:9090:9090"
-    networks: [homelab]
+    networks:
+      homelab:
+        aliases:
+          - prometheus.homelab.internal
 
   grafana:
     image: grafana/grafana:latest
@@ -127,7 +139,10 @@ services:
       - /srv/homelab/data/ollama:/root/.ollama
     ports:
       - "127.0.0.1:11434:11434"
-    networks: [homelab]
+    networks:
+      homelab:
+        aliases:
+          - ollama.homelab.internal
 
   openai-edge-tts:
     image: travisvn/openai-edge-tts:latest
