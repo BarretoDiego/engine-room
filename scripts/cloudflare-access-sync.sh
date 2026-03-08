@@ -5,6 +5,7 @@ set -euo pipefail
 ROOT_DIR="/srv/homelab"
 MANIFEST_PATH="${ROOT_DIR}/cloudflare/access-manifest.json"
 CLOUDFLARED_CONFIG_PATH="${ROOT_DIR}/cloudflared/config.yml"
+AUTH_FILE="${ROOT_DIR}/share/cloudflare.auth.json"
 STATE_DIR="${ROOT_DIR}/data/cloudflare-access"
 SERVICE_TOKENS_STATE_PATH="${STATE_DIR}/service_tokens.json"
 API_BASE="https://api.cloudflare.com/client/v4"
@@ -32,19 +33,25 @@ Usage:
   cloudflare-access-sync.sh verify
 
 Runtime environment:
-  CLOUDFLARE_API_TOKEN        Required for plan/apply/verify.
+  CLOUDFLARE_API_TOKEN        Bearer API Token (preferred).
+  CLOUDFLARE_API_KEY          Global API Key (alternative).
+  CLOUDFLARE_API_EMAIL        Email for Global API Key auth.
   CLOUDFLARE_ACCOUNT_ID       Optional override for the account ID.
   CLOUDFLARE_TUNNEL_ID        Optional override for the tunnel ID.
   ROTATE_SERVICE_TOKENS=1     Recreate service tokens during apply.
 
+  If neither CLOUDFLARE_API_TOKEN nor CLOUDFLARE_API_KEY is set,
+  the script reads from /srv/homelab/share/cloudflare.auth.json.
+
 Files:
   Manifest: /srv/homelab/cloudflare/access-manifest.json
+  Auth:     /srv/homelab/share/cloudflare.auth.json
   Token state: /srv/homelab/data/cloudflare-access/service_tokens.json
 EOF
 }
 
 log() {
-  printf '%s\n' "$*"
+  printf '%s\n' "$*" >&2
 }
 
 warn() {
@@ -87,12 +94,30 @@ require_manifest() {
   fi
 }
 
+load_auth() {
+  if [[ -n "${CLOUDFLARE_API_TOKEN:-}" ]]; then
+    return 0
+  fi
+  if [[ -n "${CLOUDFLARE_API_KEY:-}" && -n "${CLOUDFLARE_API_EMAIL:-}" ]]; then
+    return 0
+  fi
+  if [[ -f "${AUTH_FILE}" ]]; then
+    local token
+    token="$(jq -r '.apiToken // .apiKey // empty' "${AUTH_FILE}")"
+    if [[ -n "${token}" ]]; then
+      export CLOUDFLARE_API_TOKEN="${token}"
+      return 0
+    fi
+  fi
+  return 1
+}
+
 need_api_token() {
   if [[ "${MODE}" == "validate" ]]; then
     return 0
   fi
-  if [[ -z "${CLOUDFLARE_API_TOKEN:-}" ]]; then
-    fail "CLOUDFLARE_API_TOKEN is required for ${MODE}"
+  if ! load_auth; then
+    fail "No Cloudflare credentials found. Set CLOUDFLARE_API_TOKEN or CLOUDFLARE_API_KEY+CLOUDFLARE_API_EMAIL, or create ${AUTH_FILE}"
     return 1
   fi
 }
@@ -156,24 +181,37 @@ slugify() {
   printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//'
 }
 
+cf_auth_headers() {
+  if [[ -n "${CLOUDFLARE_API_TOKEN:-}" ]]; then
+    printf '%s\n' "-H" "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}"
+  elif [[ -n "${CLOUDFLARE_API_KEY:-}" ]]; then
+    printf '%s\n' "-H" "X-Auth-Key: ${CLOUDFLARE_API_KEY}"
+    if [[ -n "${CLOUDFLARE_API_EMAIL:-}" ]]; then
+      printf '%s\n' "-H" "X-Auth-Email: ${CLOUDFLARE_API_EMAIL}"
+    fi
+  fi
+}
+
 cf_api_json() {
   local method="$1"
   local path="$2"
   local body="${3:-}"
   local response
+  local -a auth_args
+  mapfile -t auth_args < <(cf_auth_headers)
 
   if [[ -n "${body}" ]]; then
     response="$(
-      curl -fsS -X "${method}" \
-        -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+      curl -sS -X "${method}" \
+        "${auth_args[@]}" \
         -H "Content-Type: application/json" \
         --data "${body}" \
         "${API_BASE}${path}"
     )"
   else
     response="$(
-      curl -fsS -X "${method}" \
-        -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+      curl -sS -X "${method}" \
+        "${auth_args[@]}" \
         -H "Content-Type: application/json" \
         "${API_BASE}${path}"
     )"
@@ -538,7 +576,8 @@ ensure_public_app() {
       return 1
     fi
     if [[ "${MODE}" == "plan" ]]; then
-      record_action "Create public Access app ${domain}"
+      record_action "Create public Access app ${domain}" >&2
+      printf '%s' "plan-dummy-app-id-${domain}"
       return 0
     fi
 
@@ -560,7 +599,7 @@ ensure_public_app() {
       return 1
     fi
     if [[ "${MODE}" == "plan" ]]; then
-      record_action "Update public Access app ${domain}"
+      record_action "Update public Access app ${domain}" >&2
       printf '%s' "${app_id}"
       return 0
     fi
@@ -590,7 +629,8 @@ ensure_private_app() {
       return 1
     fi
     if [[ "${MODE}" == "plan" ]]; then
-      record_action "Create private Access app ${name}"
+      record_action "Create private Access app ${name}" >&2
+      printf '%s' "plan-dummy-app-id-${name}"
       return 0
     fi
 
@@ -612,7 +652,7 @@ ensure_private_app() {
       return 1
     fi
     if [[ "${MODE}" == "plan" ]]; then
-      record_action "Update private Access app ${name}"
+      record_action "Update private Access app ${name}" >&2
       printf '%s' "${app_id}"
       return 0
     fi
@@ -817,10 +857,11 @@ ensure_service_token() {
 
   if [[ "${MODE}" == "plan" ]]; then
     if [[ -n "${current_json}" && "${ROTATE_SERVICE_TOKENS}" == "1" ]]; then
-      record_action "Rotate service token ${token_name}"
+      record_action "Rotate service token ${token_name}" >&2
     else
-      record_action "Create service token ${token_name}"
+      record_action "Create service token ${token_name}" >&2
     fi
+    printf '%s' "plan-dummy-token-id-${domain}"
     return 0
   fi
 

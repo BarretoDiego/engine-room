@@ -241,19 +241,15 @@ services:
     networks: [homelab]
 
   homelab-dashboard:
-    image: lissy93/dashy:latest
+    image: ghcr.io/homarr-labs/homarr:latest
     container_name: homelab-dashboard
     restart: unless-stopped
+    environment:
+      SECRET_ENCRYPTION_KEY: "c84ae3834b5f2ee9f1ff4fa929cb0afa9432e5777524cbb8b9d4b778cb853412"
     volumes:
-      - /srv/homelab/apps/dashboard/dashy/conf.yml:/app/user-data/conf.yml:ro
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 180s
+      - /srv/homelab/data/homarr:/appdata
     ports:
-      - "127.0.0.1:3010:8080"
+      - "127.0.0.1:3010:7575"
     networks: [homelab]
 
   portainer:

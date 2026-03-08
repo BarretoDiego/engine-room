@@ -63,3 +63,6 @@ Thumbs.db
 *.sock
 *.swp
 *~
+
+
+node_modules
