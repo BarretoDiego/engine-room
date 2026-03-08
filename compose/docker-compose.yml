@@ -284,6 +284,8 @@ services:
       - homelab-dashboard
       - convex-backend
       - convex-dashboard
+      - ferretdb
+      - ferretdb-express
     volumes:
       - /srv/homelab/cloudflared:/etc/cloudflared
     extra_hosts:

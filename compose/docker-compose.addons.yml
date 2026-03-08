@@ -251,6 +251,28 @@ services:
         condition: service_healthy
     networks: [homelab]
 
+  ferretdb:
+    image: ghcr.io/ferretdb/ferretdb:1
+    container_name: ferretdb
+    restart: unless-stopped
+    env_file:
+      - /srv/homelab/env/.env.addons
+    ports:
+      - "127.0.0.1:27018:27017" # MongoDB real esta na 27017
+    networks: [homelab]
+
+  ferretdb-express:
+    image: mongo-express:latest
+    container_name: ferretdb-express
+    restart: unless-stopped
+    env_file:
+      - /srv/homelab/env/.env.addons
+    ports:
+      - "127.0.0.1:8084:8081"
+    depends_on:
+      - ferretdb
+    networks: [homelab]
+
 networks:
   homelab:
     external: true
