@@ -282,6 +282,8 @@ services:
       - host-terminal
       - guacamole
       - homelab-dashboard
+      - convex-backend
+      - convex-dashboard
     volumes:
       - /srv/homelab/cloudflared:/etc/cloudflared
     extra_hosts:

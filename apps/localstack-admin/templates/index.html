@@ -1,187 +1,563 @@
-<!doctype html>
-<html lang="pt-BR">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>LocalStack Console</title>
-    <link rel="stylesheet" href="{{ url_for('admin.static', filename='dist.css') }}" />
-    <link rel="stylesheet" href="{{ url_for('admin.static', filename='styles.css') }}" />
-  </head>
-  <body>
-    <script>
-      window.LOCALSTACK_ADMIN = {
-        basePath: {{ base_path|tojson }},
-        localstackPublicUrl: {{ localstack_public_url|tojson }},
-        swaggerUrl: {{ swagger_url|tojson }}
-      };
-    </script>
+{% extends "base.html" %}
 
-    <main class="page-shell">
-      <section class="hero">
+{% block title %}Dashboard - LocalStack Console{% endblock %}
+
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<!-- Stats Cards -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+  <div class="card">
+    <div class="flex items-center gap-3">
+      <div class="w-12 h-12 rounded-xl bg-brand/10 flex items-center justify-center">
+        <svg class="w-6 h-6 text-brand" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"></path>
+        </svg>
+      </div>
+      <div>
+        <p class="text-sm text-muted m-0">S3 Buckets</p>
+        <p class="text-2xl font-bold m-0" id="stat-s3">0</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="flex items-center gap-3">
+      <div class="w-12 h-12 rounded-xl bg-blue-500/10 flex items-center justify-center">
+        <svg class="w-6 h-6 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
+        </svg>
+      </div>
+      <div>
+        <p class="text-sm text-muted m-0">SQS Queues</p>
+        <p class="text-2xl font-bold m-0" id="stat-sqs">0</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="flex items-center gap-3">
+      <div class="w-12 h-12 rounded-xl bg-purple-500/10 flex items-center justify-center">
+        <svg class="w-6 h-6 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path>
+        </svg>
+      </div>
+      <div>
+        <p class="text-sm text-muted m-0">SNS Topics</p>
+        <p class="text-2xl font-bold m-0" id="stat-sns">0</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="flex items-center gap-3">
+      <div class="w-12 h-12 rounded-xl bg-orange-500/10 flex items-center justify-center">
+        <svg class="w-6 h-6 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"></path>
+        </svg>
+      </div>
+      <div>
+        <p class="text-sm text-muted m-0">DynamoDB</p>
+        <p class="text-2xl font-bold m-0" id="stat-dynamodb">0</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LocalStack Info -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+  <div class="card lg:col-span-2">
+    <h3 class="text-lg font-semibold mb-4 flex items-center gap-2">
+      <svg class="w-5 h-5 text-brand" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+      </svg>
+      Informacoes do LocalStack
+    </h3>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div>
+        <p class="text-xs text-muted uppercase tracking-wide mb-1">Versao</p>
+        <p class="font-semibold" id="info-version">-</p>
+      </div>
+      <div>
+        <p class="text-xs text-muted uppercase tracking-wide mb-1">Edicao</p>
+        <p class="font-semibold" id="info-edition">-</p>
+      </div>
+      <div>
+        <p class="text-xs text-muted uppercase tracking-wide mb-1">Regiao</p>
+        <p class="font-semibold" id="info-region">-</p>
+      </div>
+      <div>
+        <p class="text-xs text-muted uppercase tracking-wide mb-1">Conta</p>
+        <p class="font-semibold" id="info-account">-</p>
+      </div>
+    </div>
+    <div class="mt-4 pt-4 border-t border-line">
+      <p class="text-xs text-muted uppercase tracking-wide mb-2">Endpoint</p>
+      <code class="text-sm bg-bg px-2 py-1 rounded" id="info-endpoint">-</code>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 class="text-lg font-semibold mb-4 flex items-center gap-2">
+      <svg class="w-5 h-5 text-brand" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+      </svg>
+      Status dos Servicos
+    </h3>
+    <div id="services-status" class="space-y-2 max-h-48 overflow-y-auto">
+      <p class="text-muted text-sm">Carregando...</p>
+    </div>
+  </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="card mb-6">
+  <h3 class="text-lg font-semibold mb-4 flex items-center gap-2">
+    <svg class="w-5 h-5 text-brand" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+    </svg>
+    Acoes Rapidas
+  </h3>
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <!-- Create S3 Bucket -->
+    <form id="create-s3-form" class="flex gap-2">
+      <input type="text" name="name" placeholder="nome-do-bucket" required
+             class="input flex-1" pattern="^[a-z0-9][a-z0-9.-]*[a-z0-9]$"
+             title="Apenas letras minusculas, numeros, hifens e pontos">
+      <button type="submit" class="btn-primary whitespace-nowrap">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+        </svg>
+        Bucket
+      </button>
+    </form>
+
+    <!-- Create SQS Queue -->
+    <form id="create-sqs-form" class="flex gap-2">
+      <input type="text" name="name" placeholder="nome-da-fila" required class="input flex-1">
+      <button type="submit" class="btn-primary whitespace-nowrap">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+        </svg>
+        Fila
+      </button>
+    </form>
+
+    <!-- Create SNS Topic -->
+    <form id="create-sns-form" class="flex gap-2">
+      <input type="text" name="name" placeholder="nome-do-topico" required class="input flex-1">
+      <button type="submit" class="btn-primary whitespace-nowrap">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+        </svg>
+        Topico
+      </button>
+    </form>
+
+    <!-- Create DynamoDB Table -->
+    <form id="create-dynamodb-form" class="flex gap-2">
+      <input type="text" name="name" placeholder="nome-da-tabela" required class="input flex-1">
+      <button type="submit" class="btn-primary whitespace-nowrap">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+        </svg>
+        Tabela
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- Resources Grid -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+  <!-- S3 Buckets -->
+  <div class="card">
+    <div class="flex justify-between items-center mb-4">
+      <h3 class="text-lg font-semibold flex items-center gap-2">
+        <svg class="w-5 h-5 text-brand" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"></path>
+        </svg>
+        S3 Buckets
+      </h3>
+      <a href="{{ url_for('admin.s3_list') }}" class="text-sm text-brand hover:underline">Ver todos</a>
+    </div>
+    <div id="list-s3" class="space-y-2 max-h-64 overflow-y-auto">
+      <p class="text-muted text-sm">Carregando...</p>
+    </div>
+  </div>
+
+  <!-- SQS Queues -->
+  <div class="card">
+    <div class="flex justify-between items-center mb-4">
+      <h3 class="text-lg font-semibold flex items-center gap-2">
+        <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
+        </svg>
+        SQS Queues
+      </h3>
+      <a href="{{ url_for('admin.sqs_list') }}" class="text-sm text-brand hover:underline">Ver todas</a>
+    </div>
+    <div id="list-sqs" class="space-y-2 max-h-64 overflow-y-auto">
+      <p class="text-muted text-sm">Carregando...</p>
+    </div>
+  </div>
+
+  <!-- SNS Topics -->
+  <div class="card">
+    <div class="flex justify-between items-center mb-4">
+      <h3 class="text-lg font-semibold flex items-center gap-2">
+        <svg class="w-5 h-5 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path>
+        </svg>
+        SNS Topics
+      </h3>
+      <a href="{{ url_for('admin.sns_list') }}" class="text-sm text-brand hover:underline">Ver todos</a>
+    </div>
+    <div id="list-sns" class="space-y-2 max-h-64 overflow-y-auto">
+      <p class="text-muted text-sm">Carregando...</p>
+    </div>
+  </div>
+
+  <!-- DynamoDB Tables -->
+  <div class="card">
+    <div class="flex justify-between items-center mb-4">
+      <h3 class="text-lg font-semibold flex items-center gap-2">
+        <svg class="w-5 h-5 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"></path>
+        </svg>
+        DynamoDB Tables
+      </h3>
+      <a href="{{ url_for('admin.dynamodb_list') }}" class="text-sm text-brand hover:underline">Ver todas</a>
+    </div>
+    <div id="list-dynamodb" class="space-y-2 max-h-64 overflow-y-auto">
+      <p class="text-muted text-sm">Carregando...</p>
+    </div>
+  </div>
+
+  <!-- Lambda Functions -->
+  <div class="card">
+    <div class="flex justify-between items-center mb-4">
+      <h3 class="text-lg font-semibold flex items-center gap-2">
+        <svg class="w-5 h-5 text-yellow-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+        </svg>
+        Lambda Functions
+      </h3>
+      <a href="{{ url_for('admin.lambda_list') }}" class="text-sm text-brand hover:underline">Ver todas</a>
+    </div>
+    <div id="list-lambda" class="space-y-2 max-h-64 overflow-y-auto">
+      <p class="text-muted text-sm">Carregando...</p>
+    </div>
+  </div>
+
+  <!-- IAM -->
+  <div class="card">
+    <div class="flex justify-between items-center mb-4">
+      <h3 class="text-lg font-semibold flex items-center gap-2">
+        <svg class="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+        </svg>
+        IAM
+      </h3>
+      <a href="{{ url_for('admin.iam_list') }}" class="text-sm text-brand hover:underline">Ver todos</a>
+    </div>
+    <div class="grid grid-cols-2 gap-4">
+      <div>
+        <p class="text-xs text-muted uppercase tracking-wide mb-2">Roles</p>
+        <div id="list-iam-roles" class="space-y-1 max-h-32 overflow-y-auto">
+          <p class="text-muted text-sm">Carregando...</p>
+        </div>
+      </div>
+      <div>
+        <p class="text-xs text-muted uppercase tracking-wide mb-2">Users</p>
+        <div id="list-iam-users" class="space-y-1 max-h-32 overflow-y-auto">
+          <p class="text-muted text-sm">Carregando...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const { basePath } = window.LOCALSTACK_ADMIN || {};
+
+function apiUrl(path) {
+  return `${basePath || ''}${path}`;
+}
+
+async function fetchDashboard() {
+  try {
+    const response = await fetch(apiUrl('/api/dashboard'));
+    if (!response.ok) throw new Error('Failed to fetch dashboard');
+    return await response.json();
+  } catch (error) {
+    console.error('Error fetching dashboard:', error);
+    return null;
+  }
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+function formatTimestamp(value) {
+  if (!value) return '-';
+  if (/^\d+$/.test(value)) {
+    return new Date(Number(value) * 1000).toLocaleString('pt-BR');
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString('pt-BR');
+}
+
+function renderResourceList(container, items, renderFn, emptyMsg) {
+  if (!items || items.length === 0) {
+    container.innerHTML = `<p class="text-muted text-sm">${emptyMsg}</p>`;
+    return;
+  }
+  container.innerHTML = items.map(renderFn).join('');
+}
+
+async function loadDashboard() {
+  const data = await fetchDashboard();
+  if (!data) {
+    document.querySelectorAll('[id^="list-"]').forEach(el => {
+      el.innerHTML = '<p class="text-danger text-sm">Erro ao carregar</p>';
+    });
+    return;
+  }
+
+  // Update stats
+  document.getElementById('stat-s3').textContent = data.s3?.items?.length || 0;
+  document.getElementById('stat-sqs').textContent = data.sqs?.items?.length || 0;
+  document.getElementById('stat-sns').textContent = data.sns?.items?.length || 0;
+  document.getElementById('stat-dynamodb').textContent = data.dynamodb?.items?.length || 0;
+
+  // Update info
+  document.getElementById('info-version').textContent = data.meta?.version || '-';
+  document.getElementById('info-edition').textContent = data.meta?.edition || '-';
+  document.getElementById('info-region').textContent = data.meta?.region || '-';
+  document.getElementById('info-account').textContent = data.identity?.items?.[0]?.account || '-';
+  document.getElementById('info-endpoint').textContent = data.meta?.endpoint || '-';
+
+  // Services status
+  const servicesStatus = document.getElementById('services-status');
+  if (data.meta?.enabled_services?.length > 0) {
+    servicesStatus.innerHTML = data.meta.enabled_services.map(s => `
+      <div class="flex items-center justify-between py-1">
+        <span class="text-sm">${escapeHtml(s.name)}</span>
+        <span class="badge ${s.status === 'running' ? 'badge-success' : 'badge-warning'}">${s.status}</span>
+      </div>
+    `).join('');
+  } else {
+    servicesStatus.innerHTML = '<p class="text-muted text-sm">Nenhum servico disponivel</p>';
+  }
+
+  // S3 Buckets
+  renderResourceList(document.getElementById('list-s3'), data.s3?.items, bucket => `
+    <div class="flex items-center justify-between p-2 bg-bg rounded-lg">
+      <div class="flex items-center gap-2">
+        <svg class="w-4 h-4 text-brand" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"></path>
+        </svg>
+        <span class="text-sm font-medium">${escapeHtml(bucket.name)}</span>
+      </div>
+      <button onclick="deleteBucket('${escapeHtml(bucket.name)}')" class="btn-danger btn-sm">Excluir</button>
+    </div>
+  `, 'Nenhum bucket criado');
+
+  // SQS Queues
+  renderResourceList(document.getElementById('list-sqs'), data.sqs?.items, queue => `
+    <div class="flex items-center justify-between p-2 bg-bg rounded-lg">
+      <div class="flex items-center gap-2">
+        <svg class="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
+        </svg>
         <div>
-          <p class="eyebrow">AWS Emulator</p>
-          <h1>LocalStack Console</h1>
-          <p class="lede">Uma interface unica para acompanhar saude, listar recursos e criar ou remover os objetos mais comuns do teu ambiente local.</p>
+          <span class="text-sm font-medium">${escapeHtml(queue.name)}</span>
+          <span class="text-xs text-muted ml-2">${queue.messages || 0} msgs</span>
         </div>
-        <div class="hero-actions">
-          <a class="secondary-button" href="{{ swagger_url }}" target="_blank" rel="noreferrer">Swagger</a>
-          <a class="secondary-button" href="{{ localstack_public_url }}" target="_blank" rel="noreferrer">API</a>
-          <button id="refresh-dashboard" class="primary-button" type="button">Atualizar</button>
-          <form method="post" action="{{ url_for('admin.logout') }}">
-            <button class="ghost-button" type="submit">Sair</button>
-          </form>
+      </div>
+      <button onclick="deleteQueue('${escapeHtml(queue.url)}')" class="btn-danger btn-sm">Excluir</button>
+    </div>
+  `, 'Nenhuma fila criada');
+
+  // SNS Topics
+  renderResourceList(document.getElementById('list-sns'), data.sns?.items, topic => `
+    <div class="flex items-center justify-between p-2 bg-bg rounded-lg">
+      <div class="flex items-center gap-2">
+        <svg class="w-4 h-4 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path>
+        </svg>
+        <span class="text-sm font-medium">${escapeHtml(topic.name)}</span>
+      </div>
+      <button onclick="deleteTopic('${escapeHtml(topic.arn)}')" class="btn-danger btn-sm">Excluir</button>
+    </div>
+  `, 'Nenhum topico criado');
+
+  // DynamoDB Tables
+  renderResourceList(document.getElementById('list-dynamodb'), data.dynamodb?.items, table => `
+    <div class="flex items-center justify-between p-2 bg-bg rounded-lg">
+      <div class="flex items-center gap-2">
+        <svg class="w-4 h-4 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"></path>
+        </svg>
+        <div>
+          <span class="text-sm font-medium">${escapeHtml(table.name)}</span>
+          <span class="text-xs text-muted ml-2">${table.item_count || 0} itens</span>
         </div>
-      </section>
+      </div>
+      <button onclick="deleteTable('${escapeHtml(table.name)}')" class="btn-danger btn-sm">Excluir</button>
+    </div>
+  `, 'Nenhuma tabela criada');
 
-      <section class="summary-grid">
-        <article class="summary-card">
-          <span class="label">Endpoint</span>
-          <strong id="meta-endpoint">-</strong>
-          <small id="meta-internal-endpoint">-</small>
-        </article>
-        <article class="summary-card">
-          <span class="label">Versao</span>
-          <strong id="meta-version">-</strong>
-          <small id="meta-edition">-</small>
-        </article>
-        <article class="summary-card">
-          <span class="label">Regiao</span>
-          <strong id="meta-region">-</strong>
-          <small id="meta-services-count">-</small>
-        </article>
-        <article class="summary-card">
-          <span class="label">Identity</span>
-          <strong id="meta-account">-</strong>
-          <small id="meta-arn">-</small>
-        </article>
-      </section>
-
-      <section class="panel">
-        <div class="panel-heading">
-          <div>
-            <p class="eyebrow">Saude</p>
-            <h2>Servicos habilitados</h2>
-          </div>
-          <p id="health-message" class="panel-meta">-</p>
+  // Lambda Functions
+  renderResourceList(document.getElementById('list-lambda'), data.lambda?.items, fn => `
+    <div class="flex items-center justify-between p-2 bg-bg rounded-lg">
+      <div class="flex items-center gap-2">
+        <svg class="w-4 h-4 text-yellow-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+        </svg>
+        <div>
+          <span class="text-sm font-medium">${escapeHtml(fn.name)}</span>
+          <span class="text-xs text-muted ml-2">${fn.runtime || '-'}</span>
         </div>
-        <div id="services-badges" class="badge-row"></div>
-      </section>
+      </div>
+    </div>
+  `, 'Nenhuma function criada');
 
-      <section class="dashboard-grid">
-        <article class="panel resource-panel" data-section="s3">
-          <div class="panel-heading">
-            <div>
-              <p class="eyebrow">Storage</p>
-              <h2>S3 Buckets</h2>
-            </div>
-            <span class="panel-count" id="count-s3">0</span>
-          </div>
-          <form class="stack-form inline-form" data-create="s3">
-            <input type="text" name="name" placeholder="novo-bucket" required />
-            <button class="primary-button" type="submit">Criar</button>
-          </form>
-          <div class="panel-body" id="list-s3"></div>
-        </article>
+  // IAM Roles
+  renderResourceList(document.getElementById('list-iam-roles'), data.iam_roles?.items, role => `
+    <div class="text-sm py-1 truncate" title="${escapeHtml(role.arn)}">${escapeHtml(role.name)}</div>
+  `, 'Nenhum role');
 
-        <article class="panel resource-panel" data-section="sqs">
-          <div class="panel-heading">
-            <div>
-              <p class="eyebrow">Queues</p>
-              <h2>SQS</h2>
-            </div>
-            <span class="panel-count" id="count-sqs">0</span>
-          </div>
-          <form class="stack-form inline-form" data-create="sqs">
-            <input type="text" name="name" placeholder="orders-queue" required />
-            <button class="primary-button" type="submit">Criar</button>
-          </form>
-          <div class="panel-body" id="list-sqs"></div>
-        </article>
+  // IAM Users
+  renderResourceList(document.getElementById('list-iam-users'), data.iam_users?.items, user => `
+    <div class="text-sm py-1 truncate" title="${escapeHtml(user.arn)}">${escapeHtml(user.name)}</div>
+  `, 'Nenhum user');
+}
 
-        <article class="panel resource-panel" data-section="sns">
-          <div class="panel-heading">
-            <div>
-              <p class="eyebrow">Pub/Sub</p>
-              <h2>SNS</h2>
-            </div>
-            <span class="panel-count" id="count-sns">0</span>
-          </div>
-          <form class="stack-form inline-form" data-create="sns">
-            <input type="text" name="name" placeholder="notifications-topic" required />
-            <button class="primary-button" type="submit">Criar</button>
-          </form>
-          <div class="panel-body" id="list-sns"></div>
-        </article>
+// Create handlers
+document.getElementById('create-s3-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = e.target.name.value;
+  try {
+    await fetch(apiUrl('/api/s3/buckets'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name })
+    });
+    e.target.reset();
+    loadDashboard();
+  } catch (err) {
+    alert('Erro ao criar bucket: ' + err.message);
+  }
+});
 
-        <article class="panel resource-panel" data-section="dynamodb">
-          <div class="panel-heading">
-            <div>
-              <p class="eyebrow">NoSQL</p>
-              <h2>DynamoDB</h2>
-            </div>
-            <span class="panel-count" id="count-dynamodb">0</span>
-          </div>
-          <form class="stack-form grid-form" data-create="dynamodb">
-            <input type="text" name="name" placeholder="users-table" required />
-            <input type="text" name="partition_key" placeholder="id" value="id" required />
-            <select name="partition_type">
-              <option value="S">String</option>
-              <option value="N">Number</option>
-              <option value="B">Binary</option>
-            </select>
-            <button class="primary-button" type="submit">Criar</button>
-          </form>
-          <div class="panel-body" id="list-dynamodb"></div>
-        </article>
-      </section>
+document.getElementById('create-sqs-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = e.target.name.value;
+  try {
+    await fetch(apiUrl('/api/sqs/queues'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name })
+    });
+    e.target.reset();
+    loadDashboard();
+  } catch (err) {
+    alert('Erro ao criar fila: ' + err.message);
+  }
+});
 
-      <section class="dashboard-grid lower-grid">
-        <article class="panel">
-          <div class="panel-heading">
-            <div>
-              <p class="eyebrow">Functions</p>
-              <h2>Lambda</h2>
-            </div>
-            <span class="panel-count" id="count-lambda">0</span>
-          </div>
-          <div class="panel-body" id="list-lambda"></div>
-        </article>
+document.getElementById('create-sns-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = e.target.name.value;
+  try {
+    await fetch(apiUrl('/api/sns/topics'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name })
+    });
+    e.target.reset();
+    loadDashboard();
+  } catch (err) {
+    alert('Erro ao criar topico: ' + err.message);
+  }
+});
 
-        <article class="panel">
-          <div class="panel-heading">
-            <div>
-              <p class="eyebrow">Identity</p>
-              <h2>IAM</h2>
-            </div>
-            <span class="panel-count" id="count-iam">0</span>
-          </div>
-          <div class="split-column">
-            <div>
-              <h3>Roles</h3>
-              <div class="panel-body compact-list" id="list-iam-roles"></div>
-            </div>
-            <div>
-              <h3>Users</h3>
-              <div class="panel-body compact-list" id="list-iam-users"></div>
-            </div>
-          </div>
-        </article>
+document.getElementById('create-dynamodb-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = e.target.name.value;
+  try {
+    await fetch(apiUrl('/api/dynamodb/tables'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, partition_key: 'id', partition_type: 'S' })
+    });
+    e.target.reset();
+    loadDashboard();
+  } catch (err) {
+    alert('Erro ao criar tabela: ' + err.message);
+  }
+});
 
-        <article class="panel">
-          <div class="panel-heading">
-            <div>
-              <p class="eyebrow">Gateway</p>
-              <h2>API Gateway</h2>
-            </div>
-            <span class="panel-count" id="count-apigateway">0</span>
-          </div>
-          <div class="panel-body" id="list-apigateway"></div>
-        </article>
-      </section>
+// Delete handlers
+async function deleteBucket(name) {
+  if (!confirm(`Excluir bucket "${name}"?`)) return;
+  try {
+    await fetch(apiUrl(`/api/s3/buckets/${encodeURIComponent(name)}`), { method: 'DELETE' });
+    loadDashboard();
+  } catch (err) {
+    alert('Erro ao excluir bucket: ' + err.message);
+  }
+}
 
-      <section id="feedback" class="flash" hidden></section>
-    </main>
+async function deleteQueue(url) {
+  if (!confirm('Excluir esta fila?')) return;
+  try {
+    await fetch(apiUrl('/api/sqs/queues'), {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url })
+    });
+    loadDashboard();
+  } catch (err) {
+    alert('Erro ao excluir fila: ' + err.message);
+  }
+}
 
-    <script src="{{ url_for('admin.static', filename='app.js') }}" defer></script>
-  </body>
-</html>
+async function deleteTopic(arn) {
+  if (!confirm('Excluir este topico?')) return;
+  try {
+    await fetch(apiUrl('/api/sns/topics'), {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ arn })
+    });
+    loadDashboard();
+  } catch (err) {
+    alert('Erro ao excluir topico: ' + err.message);
+  }
+}
+
+async function deleteTable(name) {
+  if (!confirm(`Excluir tabela "${name}"?`)) return;
+  try {
+    await fetch(apiUrl(`/api/dynamodb/tables/${encodeURIComponent(name)}`), { method: 'DELETE' });
+    loadDashboard();
+  } catch (err) {
+    alert('Erro ao excluir tabela: ' + err.message);
+  }
+}
+
+// Initial load
+loadDashboard();
+
+// Refresh button
+document.getElementById('refresh-btn')?.addEventListener('click', loadDashboard);
+</script>
+{% endblock %}

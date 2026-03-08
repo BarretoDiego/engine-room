@@ -217,6 +217,40 @@ services:
     volumes:
       - /srv/homelab/data/tailscale:/var/lib/tailscale
 
+  convex-backend:
+    image: ghcr.io/get-convex/convex-backend:latest
+    container_name: convex-backend
+    restart: unless-stopped
+    stop_grace_period: 10s
+    stop_signal: SIGINT
+    env_file:
+      - /srv/homelab/env/.env.convex
+    volumes:
+      - /srv/homelab/data/convex:/convex/data
+    ports:
+      - "127.0.0.1:3210:3210"
+      - "127.0.0.1:3211:3211"
+    healthcheck:
+      test: curl -f http://localhost:3210/version
+      interval: 5s
+      start_period: 15s
+    networks: [homelab]
+
+  convex-dashboard:
+    image: ghcr.io/get-convex/convex-dashboard:latest
+    container_name: convex-dashboard
+    restart: unless-stopped
+    stop_grace_period: 10s
+    stop_signal: SIGINT
+    env_file:
+      - /srv/homelab/env/.env.convex
+    ports:
+      - "127.0.0.1:6791:6791"
+    depends_on:
+      convex-backend:
+        condition: service_healthy
+    networks: [homelab]
+
 networks:
   homelab:
     external: true
