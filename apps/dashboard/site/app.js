@@ -317,6 +317,24 @@ const dashboardData = {
       tags: ["aws", "localstack", "ui"]
     },
     {
+      id: "services-demo",
+      group: "data",
+      name: "Services Demo",
+      status: "up",
+      surface: "ui-api",
+      access: "public",
+      auth: "sem auth",
+      summary: "API de demonstracao que conecta a todos os servicos do homelab para verificacao de status.",
+      endpoints: [
+        endpoint("Public URL", "https://services-demo.homelab.example.com", "public", "https://services-demo.homelab.example.com"),
+        endpoint("Local URL", "http://127.0.0.1:3020", "local"),
+        endpoint("All Status", "/api/status", "public", "https://services-demo.homelab.example.com/api/status"),
+        endpoint("Services List", "/api/services", "public", "https://services-demo.homelab.example.com/api/services")
+      ],
+      tags: ["api", "demo", "monitoring"],
+      notes: ["Retorna status e informacoes basicas de todos os servicos."]
+    },
+    {
       id: "localstack-api",
       group: "data",
       name: "LocalStack API",

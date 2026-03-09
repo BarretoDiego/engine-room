@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Services Demo - Homelab</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      min-height: 100vh;
+      color: #e0e0e0;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    header {
+      text-align: center;
+      padding: 30px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      margin-bottom: 30px;
+    }
+
+    h1 {
+      font-size: 2.5rem;
+      font-weight: 600;
+      background: linear-gradient(90deg, #00d9ff, #00ff88);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .subtitle {
+      color: #888;
+      margin-top: 8px;
+      font-size: 1rem;
+    }
+
+    .meta {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      margin-top: 15px;
+      font-size: 0.85rem;
+      color: #666;
+    }
+
+    .meta span {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .refresh-btn {
+      background: linear-gradient(90deg, #00d9ff, #00ff88);
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      color: #1a1a2e;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .refresh-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 15px rgba(0, 217, 255, 0.3);
+    }
+
+    .refresh-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      background: rgba(255,255,255,0.05);
+      border-radius: 12px;
+      padding: 20px;
+      border: 1px solid rgba(255,255,255,0.1);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+    }
+
+    .card-title {
+      font-size: 1.2rem;
+      font-weight: 600;
+    }
+
+    .status-badge {
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .status-ok {
+      background: rgba(0, 255, 136, 0.2);
+      color: #00ff88;
+    }
+
+    .status-error {
+      background: rgba(255, 82, 82, 0.2);
+      color: #ff5252;
+    }
+
+    .status-unavailable {
+      background: rgba(158, 158, 158, 0.2);
+      color: #9e9e9e;
+    }
+
+    .card-meta {
+      display: flex;
+      gap: 15px;
+      font-size: 0.85rem;
+      color: #888;
+      margin-bottom: 15px;
+    }
+
+    .card-data {
+      background: rgba(0,0,0,0.2);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 0.85rem;
+    }
+
+    .card-data dt {
+      color: #888;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .card-data dd {
+      color: #e0e0e0;
+      margin-bottom: 10px;
+    }
+
+    .card-data dd:last-child {
+      margin-bottom: 0;
+    }
+
+    .card-data ul {
+      list-style: none;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .card-data li {
+      background: rgba(0, 217, 255, 0.1);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+    }
+
+    .loading {
+      text-align: center;
+      padding: 40px;
+      color: #666;
+    }
+
+    .error-message {
+      color: #ff5252;
+      font-size: 0.85rem;
+      padding: 10px;
+      background: rgba(255, 82, 82, 0.1);
+      border-radius: 8px;
+      margin-top: 10px;
+    }
+
+    @media (max-width: 768px) {
+      h1 {
+        font-size: 1.8rem;
+      }
+
+      .meta {
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Services Demo</h1>
+      <p class="subtitle">Monitoramento dos servicos do homelab</p>
+      <div class="meta">
+        <span id="last-update">Ultima atualizacao: --</span>
+        <span id="auto-refresh">Auto-refresh: 10s</span>
+        <button class="refresh-btn" onclick="refreshStatus()">Atualizar</button>
+      </div>
+    </header>
+
+    <div id="services-grid" class="grid">
+      <div class="loading">Carregando servicos...</div>
+    </div>
+  </div>
+
+  <script>
+    let refreshInterval;
+
+    async function fetchStatus() {
+      try {
+        const response = await fetch('/api/status');
+        if (!response.ok) throw new Error('Failed to fetch');
+        const data = await response.json();
+        return data;
+      } catch (error) {
+        console.error('Error fetching status:', error);
+        return null;
+      }
+    }
+
+    function formatLatency(latency) {
+      if (latency === undefined) return '--';
+      return `${latency}ms`;
+    }
+
+    function renderData(data) {
+      if (!data) return '<dd>Sem dados</dd>';
+
+      const items = [];
+
+      if (data.tables) {
+        items.push(`<dt>Tabelas (${data.tables.length})</dt><dd><ul>${data.tables.slice(0, 5).map(t => `<li>${t}</li>`).join('')}${data.tables.length > 5 ? `<li>+${data.tables.length - 5} mais</li>` : ''}</ul></dd>`);
+      }
+
+      if (data.collections) {
+        items.push(`<dt>Collections (${data.collections.length})</dt><dd><ul>${data.collections.slice(0, 5).map(c => `<li>${c}</li>`).join('')}${data.collections.length > 5 ? `<li>+${data.collections.length - 5} mais</li>` : ''}</ul></dd>`);
+      }
+
+      if (data.models) {
+        items.push(`<dt>Modelos (${data.models.length})</dt><dd><ul>${data.models.slice(0, 5).map(m => `<li>${m.name || m}</li>`).join('')}${data.models.length > 5 ? `<li>+${data.models.length - 5} mais</li>` : ''}</ul></dd>`);
+      }
+
+      if (data.buckets) {
+        items.push(`<dt>Buckets (${data.buckets.length})</dt><dd><ul>${data.buckets.slice(0, 5).map(b => `<li>${b.name || b}</li>`).join('')}${data.buckets.length > 5 ? `<li>+${data.buckets.length - 5} mais</li>` : ''}</ul></dd>`);
+      }
+
+      if (data.bucketCount !== undefined) {
+        items.push(`<dt>Total de Buckets</dt><dd>${data.bucketCount}</dd>`);
+      }
+
+      if (data.keyCount !== undefined) {
+        items.push(`<dt>Total de Keys</dt><dd>${data.keyCount}</dd>`);
+      }
+
+      if (data.version) {
+        items.push(`<dt>Versao</dt><dd>${data.version}</dd>`);
+      }
+
+      if (data.s3?.buckets) {
+        items.push(`<dt>S3 Buckets</dt><dd><ul>${data.s3.buckets.slice(0, 3).map(b => `<li>${b}</li>`).join('')}</ul></dd>`);
+      }
+
+      if (data.sqs?.queues) {
+        items.push(`<dt>SQS Queues</dt><dd>${data.sqs.queues.length}</dd>`);
+      }
+
+      if (data.dynamodb?.tables) {
+        items.push(`<dt>DynamoDB Tables</dt><dd><ul>${data.dynamodb.tables.slice(0, 3).map(t => `<li>${t}</li>`).join('')}</ul></dd>`);
+      }
+
+      if (data.connected !== undefined) {
+        items.push(`<dt>Conexao</dt><dd>${data.connected ? 'OK' : 'Falhou'}</dd>`);
+      }
+
+      if (data.endpoint) {
+        items.push(`<dt>Endpoint</dt><dd>${data.endpoint}</dd>`);
+      }
+
+      if (data.healthy !== undefined) {
+        items.push(`<dt>Saude</dt><dd>${data.healthy ? 'OK' : 'Problemas'}</dd>`);
+      }
+
+      if (data.voices && data.voices.length > 0) {
+        items.push(`<dt>Vozes (${data.voices.length})</dt><dd><ul>${data.voices.slice(0, 3).map(v => `<li>${v}</li>`).join('')}</ul></dd>`);
+      }
+
+      if (items.length === 0) {
+        return '<dd>Sem dados adicionais</dd>';
+      }
+
+      return items.join('');
+    }
+
+    function renderServices(data) {
+      const grid = document.getElementById('services-grid');
+
+      if (!data || !data.services) {
+        grid.innerHTML = '<div class="loading">Erro ao carregar servicos</div>';
+        return;
+      }
+
+      grid.innerHTML = data.services.map(service => {
+        const statusClass = `status-${service.status}`;
+        const statusText = service.status === 'ok' ? 'Online' : service.status === 'error' ? 'Erro' : 'Indisponivel';
+
+        return `
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">${service.name}</span>
+              <span class="status-badge ${statusClass}">${statusText}</span>
+            </div>
+            <div class="card-meta">
+              <span>Latencia: ${formatLatency(service.latency)}</span>
+            </div>
+            <dl class="card-data">
+              ${service.message ? `<div class="error-message">${service.message}</div>` : renderData(service.data)}
+            </dl>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('last-update').textContent = `Ultima atualizacao: ${new Date().toLocaleTimeString('pt-BR')}`;
+    }
+
+    async function refreshStatus() {
+      const btn = document.querySelector('.refresh-btn');
+      btn.disabled = true;
+      btn.textContent = 'Atualizando...';
+
+      const data = await fetchStatus();
+      renderServices(data);
+
+      btn.disabled = false;
+      btn.textContent = 'Atualizar';
+    }
+
+    // Initial load
+    refreshStatus();
+
+    // Auto refresh every 10 seconds
+    refreshInterval = setInterval(refreshStatus, 10000);
+  </script>
+</body>
+</html>

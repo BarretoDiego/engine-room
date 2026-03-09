@@ -1,0 +1,33 @@
+{
+  "name": "services-demo",
+  "version": "1.0.0",
+  "description": "Demo API para servicos do homelab",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsup src/index.ts --format esm --out-dir dist",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "pg": "^8.13.0",
+    "mysql2": "^3.11.0",
+    "mongodb": "^6.9.0",
+    "redis": "^4.7.0",
+    "amqplib": "^0.10.4",
+    "minio": "^8.0.0",
+    "@aws-sdk/client-s3": "^3.650.0",
+    "@aws-sdk/client-sqs": "^3.650.0",
+    "@aws-sdk/client-dynamodb": "^3.650.0",
+    "axios": "^1.7.0"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^20.14.0",
+    "@types/pg": "^8.11.0",
+    "@types/amqplib": "^0.10.5",
+    "typescript": "^5.6.0",
+    "tsup": "^8.3.0",
+    "tsx": "^4.19.0"
+  }
+}

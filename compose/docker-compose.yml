@@ -264,6 +264,34 @@ services:
       - "127.0.0.1:9443:9443"
     networks: [homelab]
 
+  services-demo:
+    build:
+      context: /srv/homelab/apps/services-demo
+    container_name: services-demo
+    restart: unless-stopped
+    env_file:
+      - /srv/homelab/env/.env.services-demo
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+    depends_on:
+      - postgres
+      - mysql
+      - mongo
+      - redis
+      - rabbitmq
+      - minio
+      - localstack
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    ports:
+      - "127.0.0.1:3020:3000"
+    networks: [homelab]
+
   cloudflared:
     image: cloudflare/cloudflared:latest
     container_name: cloudflared
@@ -286,6 +314,7 @@ services:
       - convex-dashboard
       - ferretdb
       - ferretdb-express
+      - services-demo
     volumes:
       - /srv/homelab/cloudflared:/etc/cloudflared
     extra_hosts:
