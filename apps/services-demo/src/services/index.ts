@@ -1,4 +1,4 @@
-export { BaseService } from './base.service.js';
+export { BaseService, ServiceInvocationError } from './base.service.js';
 export { PostgresService } from './postgres.service.js';
 export { MySqlService } from './mysql.service.js';
 export { MongoService } from './mongo.service.js';
@@ -11,18 +11,19 @@ export { OllamaService } from './ollama.service.js';
 export { WhisperService } from './whisper.service.js';
 export { TTSService } from './tts.service.js';
 
-import { PostgresService } from './postgres.service.js';
-import { MySqlService } from './mysql.service.js';
-import { MongoService } from './mongo.service.js';
-import { RedisService } from './redis.service.js';
-import { RabbitMQService } from './rabbitmq.service.js';
-import { MinioService } from './minio.service.js';
+import { ServiceDescriptor, ServiceInfo, ServiceStatus } from '../types/index.js';
+import { BaseService } from './base.service.js';
 import { LocalstackService } from './localstack.service.js';
-import { QdrantService } from './qdrant.service.js';
+import { MinioService } from './minio.service.js';
+import { MongoService } from './mongo.service.js';
+import { MySqlService } from './mysql.service.js';
 import { OllamaService } from './ollama.service.js';
-import { WhisperService } from './whisper.service.js';
+import { PostgresService } from './postgres.service.js';
+import { QdrantService } from './qdrant.service.js';
+import { RabbitMQService } from './rabbitmq.service.js';
+import { RedisService } from './redis.service.js';
 import { TTSService } from './tts.service.js';
-import { ServiceStatus, ServiceInfo } from '../types/index.js';
+import { WhisperService } from './whisper.service.js';
 
 export const services = {
   postgres: new PostgresService(),
@@ -36,18 +37,30 @@ export const services = {
   ollama: new OllamaService(),
   whisper: new WhisperService(),
   tts: new TTSService(),
-};
+} satisfies Record<string, BaseService>;
 
+export type ServiceRegistry = typeof services;
 export const allServices = Object.values(services);
 
-export function getServiceList(): ServiceInfo[] {
-  return Object.keys(services).map((key) => ({
-    id: key,
-    name: services[key as keyof typeof services].name,
-    endpoint: `/api/status/${key}`,
-  }));
+export function getServiceList(registry: BaseService[] = allServices): ServiceInfo[] {
+  return registry.map((service) => service.getInfo());
 }
 
-export async function getAllStatus(): Promise<ServiceStatus[]> {
-  return Promise.all(allServices.map((service) => service.getStatus()));
+export function getService(serviceName: string, registry: BaseService[] = allServices): BaseService | undefined {
+  return registry.find((service) => service.id === serviceName);
+}
+
+export function getServiceDescriptor(
+  serviceName: string,
+  registry: BaseService[] = allServices
+): ServiceDescriptor | undefined {
+  return getService(serviceName, registry)?.getDescriptor();
+}
+
+export async function getAllStatus(registry: BaseService[] = allServices): Promise<ServiceStatus[]> {
+  return Promise.all(registry.map((service) => service.getStatus()));
+}
+
+export async function disposeServices(registry: BaseService[] = allServices): Promise<void> {
+  await Promise.all(registry.map((service) => service.close()));
 }

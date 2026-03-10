@@ -1,32 +1,101 @@
-import axios from 'axios';
-import { BaseService } from './base.service.js';
+import axios, { AxiosInstance } from 'axios';
+import { z } from 'zod';
+import { BaseService, ServiceInvocationError } from './base.service.js';
 import { ServiceStatus } from '../types/index.js';
 
 export class WhisperService extends BaseService {
+  id = 'whisper';
   name = 'Whisper ASR';
+  description = 'Health, transcricao e traducao de audio via upload multipart.';
+  category = 'ai' as const;
+  private api: AxiosInstance;
   private endpoint: string;
 
   constructor() {
     super();
     this.endpoint = process.env.WHISPER_ENDPOINT || 'http://whisper-asr:9000';
+    this.api = axios.create({
+      baseURL: this.endpoint,
+      timeout: 30000,
+    });
+
+    this.setOperations([
+      {
+        id: 'health',
+        capability: 'diagnostics',
+        title: 'Health',
+        description: 'Checa saude do servico e endpoint de docs.',
+        handler: async () => {
+          const response = await this.api.get('/health', { validateStatus: () => true });
+          return {
+            healthy: response.status < 500,
+            statusCode: response.status,
+            docsUrl: `${this.endpoint}/docs`,
+          };
+        },
+      },
+      {
+        id: 'transcribe',
+        capability: 'audio',
+        title: 'Transcribe Audio',
+        description: 'Envia audio para transcricao.',
+        dangerous: true,
+        input: {
+          contentType: 'multipart',
+          fields: [
+            { name: 'audio_file', label: 'Audio File', type: 'file', required: true, accept: 'audio/*' },
+            { name: 'language', label: 'Language', type: 'text' },
+            { name: 'initial_prompt', label: 'Initial Prompt', type: 'textarea' },
+            { name: 'word_timestamps', label: 'Word Timestamps', type: 'boolean', defaultValue: false },
+            { name: 'confirm', label: 'Confirm', type: 'boolean', required: true },
+          ],
+        },
+        schema: z.object({
+          language: z.string().optional(),
+          initial_prompt: z.string().optional(),
+          word_timestamps: z.boolean().optional().default(false),
+          confirm: z.boolean(),
+        }),
+        handler: async ({ body, files }) => this.submitAudio('transcribe', body, files.audio_file?.[0]),
+      },
+      {
+        id: 'translate',
+        capability: 'audio',
+        title: 'Translate Audio',
+        description: 'Envia audio para traducao/transcricao para ingles.',
+        dangerous: true,
+        input: {
+          contentType: 'multipart',
+          fields: [
+            { name: 'audio_file', label: 'Audio File', type: 'file', required: true, accept: 'audio/*' },
+            { name: 'initial_prompt', label: 'Initial Prompt', type: 'textarea' },
+            { name: 'word_timestamps', label: 'Word Timestamps', type: 'boolean', defaultValue: false },
+            { name: 'confirm', label: 'Confirm', type: 'boolean', required: true },
+          ],
+        },
+        schema: z.object({
+          initial_prompt: z.string().optional(),
+          word_timestamps: z.boolean().optional().default(false),
+          confirm: z.boolean(),
+        }),
+        handler: async ({ body, files }) => this.submitAudio('translate', body, files.audio_file?.[0]),
+      },
+    ]);
   }
 
   async getStatus(): Promise<ServiceStatus> {
     try {
       const { result, latency } = await this.measureLatency(async () => {
-        // Check if the ASR service is responsive
-        const healthRes = await axios.get(`${this.endpoint}/health`, {
-          timeout: 5000,
+        const healthRes = await this.api.get('/health', {
           validateStatus: () => true,
         });
 
-        // Try to get available models if possible
-        let models: string[] = [];
+        let models: unknown[] = [];
         try {
-          const modelsRes = await axios.get(`${this.endpoint}/asr/models`, { timeout: 5000 });
-          models = modelsRes.data || [];
+          const modelsRes = await this.api.get('/asr/models');
+          models = modelsRes.data;
         } catch {
-          // Models endpoint might not exist
+          models = [];
         }
 
         return {
@@ -39,7 +108,44 @@ export class WhisperService extends BaseService {
 
       return this.success(result, latency);
     } catch (error) {
-      return this.error(error instanceof Error ? error.message : 'Unknown error');
+      return this.error(this.failureToServiceError(error).message);
     }
+  }
+
+  private async submitAudio(task: 'transcribe' | 'translate', body: Record<string, unknown>, file?: { originalname: string; mimetype: string; buffer: Buffer; size: number }) {
+    if (!file) {
+      throw new ServiceInvocationError('validation_error', 'Missing multipart file field "audio_file"', 400);
+    }
+
+    if (file.size > 25 * 1024 * 1024) {
+      throw new ServiceInvocationError('validation_error', 'Audio file exceeds 25MB limit', 400);
+    }
+
+    const form = new FormData();
+    form.append(
+      'audio_file',
+      new Blob([new Uint8Array(file.buffer)], { type: file.mimetype }),
+      file.originalname
+    );
+    form.append('task', task);
+    form.append('output', 'json');
+
+    if (body.language) {
+      form.append('language', String(body.language));
+    }
+    if (body.initial_prompt) {
+      form.append('initial_prompt', String(body.initial_prompt));
+    }
+    if (body.word_timestamps) {
+      form.append('word_timestamps', String(body.word_timestamps));
+    }
+
+    const response = await this.api.post('/asr', form, {
+      headers: {
+        Accept: 'application/json',
+      },
+    });
+
+    return response.data;
   }
 }

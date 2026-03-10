@@ -3,368 +3,1370 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Services Demo - Homelab</title>
+  <title>Services Demo Toolkit</title>
   <style>
+    :root {
+      --bg: #f4f0e8;
+      --bg-elevated: rgba(255, 251, 245, 0.88);
+      --panel: rgba(255, 255, 255, 0.76);
+      --panel-strong: #fffdf8;
+      --ink: #14211d;
+      --muted: #5e6d66;
+      --muted-soft: #7f8f88;
+      --line: rgba(20, 33, 29, 0.1);
+      --line-strong: rgba(20, 33, 29, 0.18);
+      --accent: #165d59;
+      --accent-soft: rgba(22, 93, 89, 0.1);
+      --accent-glow: rgba(22, 93, 89, 0.18);
+      --danger: #b8493b;
+      --danger-soft: rgba(184, 73, 59, 0.12);
+      --ok: #17765b;
+      --ok-soft: rgba(23, 118, 91, 0.12);
+      --shadow: 0 24px 60px rgba(26, 36, 33, 0.08);
+      --radius-xl: 28px;
+      --radius-lg: 22px;
+      --radius-md: 16px;
+      --radius-sm: 12px;
+      --serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+      --sans: "Avenir Next", "Segoe UI Variable", "Helvetica Neue", sans-serif;
+      --mono: "IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+    }
+
     * {
-      margin: 0;
-      padding: 0;
       box-sizing: border-box;
     }
 
+    html {
+      scroll-behavior: smooth;
+    }
+
     body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
-      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      margin: 0;
+      font-family: var(--sans);
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(22, 93, 89, 0.12), transparent 32%),
+        radial-gradient(circle at top right, rgba(245, 195, 98, 0.16), transparent 28%),
+        linear-gradient(180deg, #f9f5ee 0%, var(--bg) 55%, #ebe5da 100%);
       min-height: 100vh;
-      color: #e0e0e0;
     }
 
-    .container {
-      max-width: 1400px;
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(20, 33, 29, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(20, 33, 29, 0.03) 1px, transparent 1px);
+      background-size: 36px 36px;
+      opacity: 0.24;
+      mask-image: radial-gradient(circle at center, black, transparent 86%);
+    }
+
+    .shell {
+      position: relative;
+      max-width: 1600px;
       margin: 0 auto;
-      padding: 20px;
+      padding: 28px;
     }
 
-    header {
-      text-align: center;
-      padding: 30px 0;
-      border-bottom: 1px solid rgba(255,255,255,0.1);
-      margin-bottom: 30px;
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: 36px;
+      border-radius: var(--radius-xl);
+      background:
+        linear-gradient(140deg, rgba(255,255,255,0.72), rgba(255,255,255,0.5)),
+        linear-gradient(120deg, rgba(22,93,89,0.08), rgba(245,195,98,0.08));
+      border: 1px solid rgba(255,255,255,0.7);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(20px);
     }
 
-    h1 {
-      font-size: 2.5rem;
-      font-weight: 600;
-      background: linear-gradient(90deg, #00d9ff, #00ff88);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
+    .hero::after {
+      content: "";
+      position: absolute;
+      width: 320px;
+      height: 320px;
+      top: -120px;
+      right: -80px;
+      background: radial-gradient(circle, rgba(22, 93, 89, 0.22), transparent 70%);
+      pointer-events: none;
     }
 
-    .subtitle {
-      color: #888;
-      margin-top: 8px;
-      font-size: 1rem;
-    }
-
-    .meta {
-      display: flex;
-      justify-content: center;
-      gap: 20px;
-      margin-top: 15px;
-      font-size: 0.85rem;
-      color: #666;
-    }
-
-    .meta span {
-      display: flex;
+    .eyebrow {
+      display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 10px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.7);
+      border: 1px solid rgba(20, 33, 29, 0.08);
+      color: var(--muted);
+      font-size: 0.82rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
     }
 
-    .refresh-btn {
-      background: linear-gradient(90deg, #00d9ff, #00ff88);
-      border: none;
-      padding: 10px 20px;
-      border-radius: 8px;
-      cursor: pointer;
-      font-weight: 600;
-      color: #1a1a2e;
-      transition: transform 0.2s, box-shadow 0.2s;
+    .hero h1 {
+      margin: 18px 0 10px;
+      max-width: 900px;
+      font-family: var(--serif);
+      font-size: clamp(3rem, 6vw, 5.2rem);
+      line-height: 0.94;
+      font-weight: 700;
+      letter-spacing: -0.05em;
     }
 
-    .refresh-btn:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 4px 15px rgba(0, 217, 255, 0.3);
+    .hero-copy {
+      max-width: 760px;
+      color: var(--muted);
+      font-size: 1.04rem;
+      line-height: 1.65;
     }
 
-    .refresh-btn:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 28px;
     }
 
-    .grid {
+    .meta-pill,
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      font-size: 0.92rem;
+      background: rgba(255,255,255,0.75);
+      border: 1px solid rgba(20, 33, 29, 0.08);
+      color: var(--muted);
+    }
+
+    .warning-banner {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-      gap: 20px;
+      grid-template-columns: auto 1fr;
+      gap: 14px;
+      margin-top: 24px;
+      padding: 18px 20px;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(135deg, rgba(184, 73, 59, 0.12), rgba(255, 255, 255, 0.65));
+      border: 1px solid rgba(184, 73, 59, 0.18);
     }
 
-    .card {
-      background: rgba(255,255,255,0.05);
-      border-radius: 12px;
+    .warning-banner strong {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 0.95rem;
+    }
+
+    .warning-banner p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.5;
+      font-size: 0.94rem;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-top: 26px;
+    }
+
+    .summary-card,
+    .panel,
+    .service-card,
+    .operation-card,
+    .response-card {
+      background: var(--panel);
+      backdrop-filter: blur(22px);
+      border: 1px solid rgba(255,255,255,0.8);
+      box-shadow: var(--shadow);
+    }
+
+    .summary-card {
       padding: 20px;
-      border: 1px solid rgba(255,255,255,0.1);
-      transition: transform 0.2s, box-shadow 0.2s;
+      border-radius: var(--radius-lg);
     }
 
-    .card:hover {
-      transform: translateY(-3px);
-      box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+    .summary-card .label {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted-soft);
     }
 
-    .card-header {
+    .summary-card .value {
+      display: block;
+      margin-top: 12px;
+      font-family: var(--serif);
+      font-size: 2.4rem;
+      line-height: 1;
+    }
+
+    .summary-card .hint {
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 290px minmax(0, 1.8fr) minmax(300px, 0.95fr);
+      gap: 20px;
+      margin-top: 28px;
+      align-items: start;
+    }
+
+    .panel {
+      border-radius: var(--radius-xl);
+      padding: 20px;
+    }
+
+    .panel-heading {
       display: flex;
       justify-content: space-between;
-      align-items: center;
-      margin-bottom: 15px;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 18px;
     }
 
-    .card-title {
-      font-size: 1.2rem;
-      font-weight: 600;
+    .panel-heading h2,
+    .panel-heading h3 {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: 1.5rem;
+      line-height: 1.06;
+      letter-spacing: -0.04em;
     }
 
-    .status-badge {
-      padding: 4px 12px;
-      border-radius: 20px;
-      font-size: 0.75rem;
-      font-weight: 600;
-      text-transform: uppercase;
+    .panel-heading p {
+      margin: 8px 0 0;
+      color: var(--muted);
+      line-height: 1.5;
+      font-size: 0.94rem;
     }
 
-    .status-ok {
-      background: rgba(0, 255, 136, 0.2);
-      color: #00ff88;
-    }
-
-    .status-error {
-      background: rgba(255, 82, 82, 0.2);
-      color: #ff5252;
-    }
-
-    .status-unavailable {
-      background: rgba(158, 158, 158, 0.2);
-      color: #9e9e9e;
-    }
-
-    .card-meta {
+    .service-list {
       display: flex;
-      gap: 15px;
-      font-size: 0.85rem;
-      color: #888;
-      margin-bottom: 15px;
+      flex-direction: column;
+      gap: 10px;
     }
 
-    .card-data {
-      background: rgba(0,0,0,0.2);
-      border-radius: 8px;
-      padding: 12px;
-      font-size: 0.85rem;
+    .service-card {
+      width: 100%;
+      text-align: left;
+      border-radius: var(--radius-md);
+      padding: 16px;
+      cursor: pointer;
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+      border: 1px solid transparent;
     }
 
-    .card-data dt {
-      color: #888;
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      margin-bottom: 4px;
+    .service-card:hover,
+    .service-card.active {
+      transform: translateY(-2px);
+      border-color: rgba(22, 93, 89, 0.22);
+      box-shadow: 0 18px 36px rgba(22, 93, 89, 0.12);
     }
 
-    .card-data dd {
-      color: #e0e0e0;
+    .service-card .topline {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
       margin-bottom: 10px;
     }
 
-    .card-data dd:last-child {
-      margin-bottom: 0;
+    .service-card .name {
+      font-weight: 700;
+      letter-spacing: -0.02em;
     }
 
-    .card-data ul {
-      list-style: none;
+    .service-card .meta {
       display: flex;
       flex-wrap: wrap;
-      gap: 5px;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 0.84rem;
     }
 
-    .card-data li {
-      background: rgba(0, 217, 255, 0.1);
-      padding: 2px 8px;
-      border-radius: 4px;
-      font-size: 0.75rem;
-    }
-
-    .loading {
-      text-align: center;
-      padding: 40px;
-      color: #666;
-    }
-
-    .error-message {
-      color: #ff5252;
-      font-size: 0.85rem;
-      padding: 10px;
-      background: rgba(255, 82, 82, 0.1);
-      border-radius: 8px;
+    .service-card .summary {
       margin-top: 10px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.48;
     }
 
-    @media (max-width: 768px) {
-      h1 {
-        font-size: 1.8rem;
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .status-badge::before {
+      content: "";
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 0 3px currentColor;
+      opacity: 0.18;
+    }
+
+    .status-ok {
+      color: var(--ok);
+      background: var(--ok-soft);
+    }
+
+    .status-error {
+      color: var(--danger);
+      background: var(--danger-soft);
+    }
+
+    .status-unavailable {
+      color: #6f7c78;
+      background: rgba(111, 124, 120, 0.12);
+    }
+
+    .service-hero {
+      padding: 24px;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(145deg, rgba(255,255,255,0.88), rgba(244, 240, 232, 0.6));
+      border: 1px solid rgba(20, 33, 29, 0.08);
+      margin-bottom: 18px;
+    }
+
+    .service-hero h2 {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: clamp(2rem, 4vw, 3rem);
+      letter-spacing: -0.05em;
+      line-height: 0.95;
+    }
+
+    .service-hero p {
+      max-width: 760px;
+      margin: 12px 0 0;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+
+    .service-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .capability-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 22px;
+    }
+
+    .capability-tag {
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.84rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-transform: capitalize;
+    }
+
+    .operation-groups {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .group-block {
+      padding-top: 4px;
+    }
+
+    .group-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .group-header h3 {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: 1.46rem;
+      letter-spacing: -0.04em;
+    }
+
+    .group-count {
+      font-size: 0.82rem;
+      color: var(--muted-soft);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    .operation-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .operation-card {
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+
+    .operation-card summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 20px;
+      cursor: pointer;
+    }
+
+    .operation-card summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .operation-summary h4 {
+      margin: 0;
+      font-size: 1rem;
+      letter-spacing: -0.02em;
+    }
+
+    .operation-summary p {
+      margin: 7px 0 0;
+      color: var(--muted);
+      line-height: 1.55;
+      font-size: 0.92rem;
+    }
+
+    .operation-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .meta-chip {
+      padding: 7px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      background: rgba(20, 33, 29, 0.06);
+      color: var(--muted);
+    }
+
+    .meta-chip.danger {
+      color: var(--danger);
+      background: var(--danger-soft);
+    }
+
+    .operation-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(280px, 0.9fr);
+      gap: 18px;
+      padding: 0 20px 20px;
+      border-top: 1px solid var(--line);
+    }
+
+    .reference-box,
+    .form-box {
+      margin-top: 18px;
+      padding: 16px;
+      border-radius: var(--radius-md);
+      background: rgba(255,255,255,0.72);
+      border: 1px solid rgba(20, 33, 29, 0.08);
+    }
+
+    .reference-box h5,
+    .form-box h5,
+    .response-card h3 {
+      margin: 0 0 12px;
+      font-size: 0.92rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted-soft);
+    }
+
+    .field-table {
+      display: grid;
+      gap: 10px;
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      gap: 12px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(20, 33, 29, 0.08);
+    }
+
+    .field-row:first-child {
+      padding-top: 0;
+      border-top: 0;
+    }
+
+    .field-name {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      color: var(--accent);
+      word-break: break-word;
+    }
+
+    .field-description {
+      color: var(--muted);
+      line-height: 1.55;
+      font-size: 0.9rem;
+    }
+
+    .field-description span {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(20, 33, 29, 0.06);
+      font-size: 0.72rem;
+      color: var(--muted-soft);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    form {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .form-grid {
+      display: grid;
+      gap: 14px;
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    label strong {
+      color: var(--ink);
+      font-size: 0.92rem;
+      letter-spacing: -0.02em;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="file"],
+    select,
+    textarea {
+      width: 100%;
+      border: 1px solid rgba(20, 33, 29, 0.12);
+      border-radius: 14px;
+      padding: 13px 14px;
+      font: inherit;
+      color: var(--ink);
+      background: rgba(255,255,255,0.84);
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    textarea {
+      min-height: 120px;
+      resize: vertical;
+      font-family: var(--mono);
+      font-size: 0.86rem;
+      line-height: 1.56;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: rgba(22, 93, 89, 0.34);
+      box-shadow: 0 0 0 4px rgba(22, 93, 89, 0.1);
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(20, 33, 29, 0.04);
+    }
+
+    .checkbox-row input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+    }
+
+    .form-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .button,
+    button {
+      appearance: none;
+      border: 0;
+      border-radius: 999px;
+      padding: 12px 18px;
+      font: inherit;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+    }
+
+    .button-primary {
+      background: linear-gradient(135deg, var(--accent), #1d8074);
+      color: white;
+      box-shadow: 0 14px 30px rgba(22, 93, 89, 0.18);
+    }
+
+    .button-secondary {
+      background: rgba(20, 33, 29, 0.06);
+      color: var(--ink);
+    }
+
+    .button:hover,
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    .examples {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .response-card {
+      position: sticky;
+      top: 24px;
+      border-radius: var(--radius-xl);
+      padding: 20px;
+    }
+
+    .response-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .response-output {
+      min-height: 180px;
+      padding: 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(20, 33, 29, 0.08);
+      background: rgba(12, 22, 20, 0.96);
+      color: #e8f3ef;
+      overflow: auto;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .response-empty {
+      color: var(--muted);
+      line-height: 1.6;
+      font-size: 0.94rem;
+    }
+
+    .audio-player {
+      width: 100%;
+      margin-top: 14px;
+    }
+
+    .response-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 14px;
+      color: var(--accent);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .loading,
+    .empty-state {
+      padding: 36px;
+      border-radius: var(--radius-lg);
+      text-align: center;
+      color: var(--muted);
+      background: rgba(255,255,255,0.6);
+      border: 1px dashed rgba(20, 33, 29, 0.14);
+    }
+
+    .tiny {
+      font-size: 0.78rem;
+      color: var(--muted-soft);
+    }
+
+    @media (max-width: 1320px) {
+      .workspace {
+        grid-template-columns: 260px minmax(0, 1fr);
       }
 
-      .meta {
-        flex-direction: column;
-        gap: 10px;
+      .response-card {
+        position: static;
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (max-width: 980px) {
+      .shell {
+        padding: 18px;
       }
 
-      .grid {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .operation-body {
         grid-template-columns: 1fr;
       }
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <h1>Services Demo</h1>
-      <p class="subtitle">Monitoramento dos servicos do homelab</p>
-      <div class="meta">
-        <span id="last-update">Ultima atualizacao: --</span>
-        <span id="auto-refresh">Auto-refresh: 10s</span>
-        <button class="refresh-btn" onclick="refreshStatus()">Atualizar</button>
+  <div class="shell">
+    <section class="hero">
+      <div class="eyebrow">Operational Toolkit + Living Docs</div>
+      <h1>Services Demo, agora como catálogo operacional do homelab.</h1>
+      <p class="hero-copy">
+        Explore, documente e execute as funcionalidades expostas por PostgreSQL, MySQL, MongoDB, Redis, RabbitMQ,
+        MinIO, LocalStack, Qdrant, Ollama, Whisper e TTS a partir de uma única interface limpa, organizada e viva.
+      </p>
+      <div class="hero-meta">
+        <span class="meta-pill" id="meta-last-update">Ultima atualizacao: --</span>
+        <span class="meta-pill" id="meta-service-count">Servicos: --</span>
+        <span class="meta-pill">Auto refresh: 10s</span>
       </div>
-    </header>
+      <div class="warning-banner">
+        <div class="status-badge status-error">Live Ops</div>
+        <div>
+          <strong>Esta interface expõe operacoes reais sem autenticacao adicional.</strong>
+          <p>As operacoes mutantes exigem confirmacao explicita, mas continuam sendo chamadas live contra os serviços do homelab. Use como documentação operacional e console de execução consciente.</p>
+        </div>
+      </div>
+      <div id="summary-grid" class="summary-grid">
+        <div class="summary-card">
+          <span class="label">Carregando</span>
+          <span class="value">...</span>
+          <div class="hint">Lendo catálogo e status dos serviços.</div>
+        </div>
+      </div>
+    </section>
 
-    <div id="services-grid" class="grid">
-      <div class="loading">Carregando servicos...</div>
-    </div>
+    <section class="workspace">
+      <aside class="panel">
+        <div class="panel-heading">
+          <div>
+            <h2>Serviços</h2>
+            <p>Navegue pelo catálogo e abra a documentação interativa de cada integração.</p>
+          </div>
+        </div>
+        <div id="service-list" class="service-list">
+          <div class="loading">Carregando serviços...</div>
+        </div>
+      </aside>
+
+      <main class="panel">
+        <div id="service-detail" class="empty-state">
+          Selecione um serviço para abrir sua documentação operacional.
+        </div>
+      </main>
+
+      <aside class="response-card">
+        <h3>Response Inspector</h3>
+        <div class="response-meta" id="response-meta">
+          <span class="meta-chip">Aguardando execução</span>
+        </div>
+        <div id="response-output" class="response-empty">
+          Execute qualquer operação para inspecionar a resposta estruturada, reproduzir áudio ou baixar arquivos binários.
+        </div>
+        <audio id="audio-player" class="audio-player" controls hidden></audio>
+        <a id="download-link" class="response-link" hidden download>Baixar resultado</a>
+      </aside>
+    </section>
   </div>
 
   <script>
-    let refreshInterval;
+    const state = {
+      services: [],
+      statuses: new Map(),
+      activeServiceId: null,
+      activeDescriptor: null,
+      lastResult: null,
+    };
 
-    async function fetchStatus() {
-      try {
-        const response = await fetch('/api/status');
-        if (!response.ok) throw new Error('Failed to fetch');
-        const data = await response.json();
-        return data;
-      } catch (error) {
-        console.error('Error fetching status:', error);
-        return null;
-      }
+    const summaryGrid = document.getElementById('summary-grid');
+    const serviceList = document.getElementById('service-list');
+    const serviceDetail = document.getElementById('service-detail');
+    const responseMeta = document.getElementById('response-meta');
+    const responseOutput = document.getElementById('response-output');
+    const audioPlayer = document.getElementById('audio-player');
+    const downloadLink = document.getElementById('download-link');
+    const metaLastUpdate = document.getElementById('meta-last-update');
+    const metaServiceCount = document.getElementById('meta-service-count');
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
+    function prettifyCapability(value) {
+      const map = {
+        schema: 'Schema',
+        query: 'Query',
+        documents: 'Documents',
+        cache: 'Cache',
+        messaging: 'Messaging',
+        storage: 'Storage',
+        aws: 'AWS',
+        vector: 'Vector',
+        models: 'Models',
+        audio: 'Audio',
+        diagnostics: 'Diagnostics',
+      };
+      return map[value] || value;
     }
 
     function formatLatency(latency) {
-      if (latency === undefined) return '--';
-      return `${latency}ms`;
+      return typeof latency === 'number' ? `${latency}ms` : '--';
     }
 
-    function renderData(data) {
-      if (!data) return '<dd>Sem dados</dd>';
-
-      const items = [];
-
-      if (data.tables) {
-        items.push(`<dt>Tabelas (${data.tables.length})</dt><dd><ul>${data.tables.slice(0, 5).map(t => `<li>${t}</li>`).join('')}${data.tables.length > 5 ? `<li>+${data.tables.length - 5} mais</li>` : ''}</ul></dd>`);
-      }
-
-      if (data.collections) {
-        items.push(`<dt>Collections (${data.collections.length})</dt><dd><ul>${data.collections.slice(0, 5).map(c => `<li>${c}</li>`).join('')}${data.collections.length > 5 ? `<li>+${data.collections.length - 5} mais</li>` : ''}</ul></dd>`);
-      }
-
-      if (data.models) {
-        items.push(`<dt>Modelos (${data.models.length})</dt><dd><ul>${data.models.slice(0, 5).map(m => `<li>${m.name || m}</li>`).join('')}${data.models.length > 5 ? `<li>+${data.models.length - 5} mais</li>` : ''}</ul></dd>`);
-      }
-
-      if (data.buckets) {
-        items.push(`<dt>Buckets (${data.buckets.length})</dt><dd><ul>${data.buckets.slice(0, 5).map(b => `<li>${b.name || b}</li>`).join('')}${data.buckets.length > 5 ? `<li>+${data.buckets.length - 5} mais</li>` : ''}</ul></dd>`);
-      }
-
-      if (data.bucketCount !== undefined) {
-        items.push(`<dt>Total de Buckets</dt><dd>${data.bucketCount}</dd>`);
-      }
-
-      if (data.keyCount !== undefined) {
-        items.push(`<dt>Total de Keys</dt><dd>${data.keyCount}</dd>`);
-      }
-
-      if (data.version) {
-        items.push(`<dt>Versao</dt><dd>${data.version}</dd>`);
-      }
-
-      if (data.s3?.buckets) {
-        items.push(`<dt>S3 Buckets</dt><dd><ul>${data.s3.buckets.slice(0, 3).map(b => `<li>${b}</li>`).join('')}</ul></dd>`);
-      }
-
-      if (data.sqs?.queues) {
-        items.push(`<dt>SQS Queues</dt><dd>${data.sqs.queues.length}</dd>`);
-      }
-
-      if (data.dynamodb?.tables) {
-        items.push(`<dt>DynamoDB Tables</dt><dd><ul>${data.dynamodb.tables.slice(0, 3).map(t => `<li>${t}</li>`).join('')}</ul></dd>`);
-      }
-
-      if (data.connected !== undefined) {
-        items.push(`<dt>Conexao</dt><dd>${data.connected ? 'OK' : 'Falhou'}</dd>`);
-      }
-
-      if (data.endpoint) {
-        items.push(`<dt>Endpoint</dt><dd>${data.endpoint}</dd>`);
-      }
-
-      if (data.healthy !== undefined) {
-        items.push(`<dt>Saude</dt><dd>${data.healthy ? 'OK' : 'Problemas'}</dd>`);
-      }
-
-      if (data.voices && data.voices.length > 0) {
-        items.push(`<dt>Vozes (${data.voices.length})</dt><dd><ul>${data.voices.slice(0, 3).map(v => `<li>${v}</li>`).join('')}</ul></dd>`);
-      }
-
-      if (items.length === 0) {
-        return '<dd>Sem dados adicionais</dd>';
-      }
-
-      return items.join('');
+    function formatStatusClass(status) {
+      return status === 'ok' ? 'status-ok' : status === 'error' ? 'status-error' : 'status-unavailable';
     }
 
-    function renderServices(data) {
-      const grid = document.getElementById('services-grid');
+    function formatStatusText(status) {
+      return status === 'ok' ? 'Online' : status === 'error' ? 'Erro' : 'Indisponivel';
+    }
 
-      if (!data || !data.services) {
-        grid.innerHTML = '<div class="loading">Erro ao carregar servicos</div>';
+    async function fetchJson(url) {
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`Request failed: ${response.status}`);
+      }
+      return response.json();
+    }
+
+    function parseTypedValue(field, element) {
+      if (field.type === 'boolean') {
+        return element.checked;
+      }
+
+      if (field.type === 'number') {
+        if (!element.value) return undefined;
+        return Number(element.value);
+      }
+
+      if (field.type === 'json') {
+        if (!element.value.trim()) return undefined;
+        return JSON.parse(element.value);
+      }
+
+      if (field.type === 'file') {
+        return element.files[0];
+      }
+
+      return element.value;
+    }
+
+    function toFormValue(field, value) {
+      if (value === undefined || value === null) return '';
+      if (field.type === 'json') return JSON.stringify(value, null, 2);
+      if (field.type === 'boolean') return Boolean(value);
+      return value;
+    }
+
+    function groupOperations(operations) {
+      return operations.reduce((accumulator, operation) => {
+        accumulator[operation.capability] = accumulator[operation.capability] || [];
+        accumulator[operation.capability].push(operation);
+        return accumulator;
+      }, {});
+    }
+
+    function renderSummary() {
+      const statuses = Array.from(state.statuses.values());
+      const online = statuses.filter((status) => status.status === 'ok').length;
+      const operations = state.services.reduce((sum, service) => sum + (service.operationCount || 0), 0);
+      const capabilities = new Set(state.services.flatMap((service) => service.capabilities || []));
+
+      summaryGrid.innerHTML = `
+        <article class="summary-card">
+          <span class="label">Services</span>
+          <span class="value">${state.services.length}</span>
+          <div class="hint">Catálogo total exposto pela API.</div>
+        </article>
+        <article class="summary-card">
+          <span class="label">Online</span>
+          <span class="value">${online}</span>
+          <div class="hint">Serviços respondendo no último refresh.</div>
+        </article>
+        <article class="summary-card">
+          <span class="label">Operations</span>
+          <span class="value">${operations}</span>
+          <div class="hint">Métodos operacionais e diagnósticos publicados.</div>
+        </article>
+        <article class="summary-card">
+          <span class="label">Capabilities</span>
+          <span class="value">${capabilities.size}</span>
+          <div class="hint">Famílias funcionais organizando a documentação.</div>
+        </article>
+      `;
+    }
+
+    function renderServiceList() {
+      if (!state.services.length) {
+        serviceList.innerHTML = '<div class="empty-state">Nenhum serviço encontrado.</div>';
         return;
       }
 
-      grid.innerHTML = data.services.map(service => {
-        const statusClass = `status-${service.status}`;
-        const statusText = service.status === 'ok' ? 'Online' : service.status === 'error' ? 'Erro' : 'Indisponivel';
-
+      serviceList.innerHTML = state.services.map((service) => {
+        const status = state.statuses.get(service.id);
         return `
-          <div class="card">
-            <div class="card-header">
-              <span class="card-title">${service.name}</span>
-              <span class="status-badge ${statusClass}">${statusText}</span>
+          <button class="service-card ${state.activeServiceId === service.id ? 'active' : ''}" data-service-id="${service.id}">
+            <div class="topline">
+              <span class="name">${escapeHtml(service.name)}</span>
+              <span class="status-badge ${formatStatusClass(status?.status)}">${formatStatusText(status?.status)}</span>
             </div>
-            <div class="card-meta">
-              <span>Latencia: ${formatLatency(service.latency)}</span>
+            <div class="meta">
+              <span>${service.operationCount} ops</span>
+              <span>${service.capabilityCount} caps</span>
+              <span>${escapeHtml(service.category)}</span>
             </div>
-            <dl class="card-data">
-              ${service.message ? `<div class="error-message">${service.message}</div>` : renderData(service.data)}
-            </dl>
-          </div>
+            <div class="summary">${escapeHtml(service.description)}</div>
+          </button>
         `;
       }).join('');
 
-      document.getElementById('last-update').textContent = `Ultima atualizacao: ${new Date().toLocaleTimeString('pt-BR')}`;
+      serviceList.querySelectorAll('[data-service-id]').forEach((button) => {
+        button.addEventListener('click', () => {
+          openService(button.getAttribute('data-service-id'));
+        });
+      });
     }
 
-    async function refreshStatus() {
-      const btn = document.querySelector('.refresh-btn');
-      btn.disabled = true;
-      btn.textContent = 'Atualizando...';
+    function renderFieldDocs(operation) {
+      const fields = operation.input?.fields || [];
+      if (!fields.length) {
+        return '<div class="tiny">Sem parâmetros. Esta operação pode ser executada diretamente.</div>';
+      }
 
-      const data = await fetchStatus();
-      renderServices(data);
-
-      btn.disabled = false;
-      btn.textContent = 'Atualizar';
+      return `
+        <div class="field-table">
+          ${fields.map((field) => `
+            <div class="field-row">
+              <div class="field-name">${escapeHtml(field.name)}</div>
+              <div class="field-description">
+                ${escapeHtml(field.description || field.label)}
+                <br>
+                <span>${escapeHtml(field.type)}${field.required ? ' · required' : ''}</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
     }
 
-    // Initial load
-    refreshStatus();
+    function createInputField(serviceId, operation, field) {
+      const fieldId = `${serviceId}-${operation.id}-${field.name}`;
+      const baseLabel = `<strong>${escapeHtml(field.label)}</strong>${field.description ? `<span class="tiny">${escapeHtml(field.description)}</span>` : ''}`;
 
-    // Auto refresh every 10 seconds
-    refreshInterval = setInterval(refreshStatus, 10000);
+      if (field.type === 'boolean') {
+        return `
+          <label for="${fieldId}">
+            ${baseLabel}
+            <span class="checkbox-row">
+              <input id="${fieldId}" name="${field.name}" type="checkbox" ${field.defaultValue ? 'checked' : ''}>
+              <span>Ativar este parâmetro</span>
+            </span>
+          </label>
+        `;
+      }
+
+      if (field.type === 'select') {
+        return `
+          <label for="${fieldId}">
+            ${baseLabel}
+            <select id="${fieldId}" name="${field.name}">
+              ${(field.options || []).map((option) => `<option value="${escapeHtml(option.value)}" ${String(field.defaultValue) === option.value ? 'selected' : ''}>${escapeHtml(option.label)}</option>`).join('')}
+            </select>
+          </label>
+        `;
+      }
+
+      if (field.type === 'textarea' || field.type === 'json') {
+        return `
+          <label for="${fieldId}">
+            ${baseLabel}
+            <textarea id="${fieldId}" name="${field.name}" placeholder="${escapeHtml(field.placeholder || '')}">${field.defaultValue !== undefined ? escapeHtml(toFormValue(field, field.defaultValue)) : ''}</textarea>
+          </label>
+        `;
+      }
+
+      return `
+        <label for="${fieldId}">
+          ${baseLabel}
+          <input
+            id="${fieldId}"
+            name="${field.name}"
+            type="${field.type === 'file' ? 'file' : field.type === 'number' ? 'number' : 'text'}"
+            placeholder="${escapeHtml(field.placeholder || '')}"
+            ${field.accept ? `accept="${escapeHtml(field.accept)}"` : ''}
+            value="${field.type !== 'file' && field.defaultValue !== undefined ? escapeHtml(toFormValue(field, field.defaultValue)) : ''}"
+          >
+        </label>
+      `;
+    }
+
+    function renderOperationCard(serviceId, operation) {
+      return `
+        <details class="operation-card" id="${serviceId}-${operation.id}">
+          <summary>
+            <div class="operation-summary">
+              <h4>${escapeHtml(operation.title)}</h4>
+              <p>${escapeHtml(operation.description)}</p>
+            </div>
+            <div class="operation-meta">
+              <span class="meta-chip">${escapeHtml(prettifyCapability(operation.capability))}</span>
+              <span class="meta-chip">${escapeHtml(operation.responseKind || 'json')}</span>
+              ${operation.dangerous ? '<span class="meta-chip danger">Dangerous</span>' : ''}
+            </div>
+          </summary>
+          <div class="operation-body">
+            <section class="reference-box">
+              <h5>Reference</h5>
+              ${renderFieldDocs(operation)}
+              ${operation.examples?.length ? `
+                <div class="examples">
+                  ${operation.examples.map((example, index) => `
+                    <button class="button button-secondary" type="button" data-example-service="${serviceId}" data-example-operation="${operation.id}" data-example-index="${index}">
+                      ${escapeHtml(example.label)}
+                    </button>
+                  `).join('')}
+                </div>
+              ` : ''}
+            </section>
+            <section class="form-box">
+              <h5>Execute</h5>
+              <form data-service-id="${serviceId}" data-operation-id="${operation.id}" data-content-type="${operation.input?.contentType || 'json'}">
+                <div class="form-grid">
+                  ${(operation.input?.fields || []).map((field) => createInputField(serviceId, operation, field)).join('')}
+                </div>
+                <div class="form-actions">
+                  <button class="button button-primary" type="submit">Run Operation</button>
+                  <button class="button button-secondary" type="button" data-reset-service="${serviceId}" data-reset-operation="${operation.id}">Reset</button>
+                </div>
+              </form>
+            </section>
+          </div>
+        </details>
+      `;
+    }
+
+    function renderServiceDetail() {
+      const descriptor = state.activeDescriptor;
+      if (!descriptor) {
+        serviceDetail.innerHTML = '<div class="empty-state">Selecione um serviço para abrir sua documentação operacional.</div>';
+        return;
+      }
+
+      const status = state.statuses.get(descriptor.id) || descriptor.status;
+      const grouped = groupOperations(descriptor.operations || []);
+      const sections = Object.entries(grouped).map(([capability, operations]) => `
+        <section class="group-block">
+          <div class="group-header">
+            <h3>${escapeHtml(prettifyCapability(capability))}</h3>
+            <span class="group-count">${operations.length} operations</span>
+          </div>
+          <div class="operation-list">
+            ${operations.map((operation) => renderOperationCard(descriptor.id, operation)).join('')}
+          </div>
+        </section>
+      `).join('');
+
+      serviceDetail.innerHTML = `
+        <section class="service-hero">
+          <span class="status-badge ${formatStatusClass(status?.status)}">${formatStatusText(status?.status)}</span>
+          <h2>${escapeHtml(descriptor.name)}</h2>
+          <p>${escapeHtml(descriptor.description)}</p>
+          <div class="service-meta">
+            <span class="pill">${descriptor.operationCount} operations</span>
+            <span class="pill">${descriptor.capabilityCount} capabilities</span>
+            <span class="pill">Latency: ${formatLatency(status?.latency)}</span>
+            <span class="pill">Category: ${escapeHtml(descriptor.category)}</span>
+          </div>
+          <div class="capability-row">
+            ${(descriptor.capabilities || []).map((capability) => `<span class="capability-tag">${escapeHtml(prettifyCapability(capability))}</span>`).join('')}
+          </div>
+        </section>
+        <section class="operation-groups">
+          ${sections || '<div class="empty-state">Nenhuma operação cadastrada.</div>'}
+        </section>
+      `;
+
+      bindDetailEvents();
+    }
+
+    function bindDetailEvents() {
+      serviceDetail.querySelectorAll('form[data-operation-id]').forEach((form) => {
+        form.addEventListener('submit', handleOperationSubmit);
+      });
+
+      serviceDetail.querySelectorAll('[data-reset-service]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const operationId = button.getAttribute('data-reset-operation');
+          const form = serviceDetail.querySelector(`form[data-operation-id="${operationId}"]`);
+          form?.reset();
+        });
+      });
+
+      serviceDetail.querySelectorAll('[data-example-service]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const operationId = button.getAttribute('data-example-operation');
+          const index = Number(button.getAttribute('data-example-index'));
+          const operation = state.activeDescriptor.operations.find((item) => item.id === operationId);
+          const example = operation?.examples?.[index];
+          if (!operation || !example) return;
+          populateExample(operation, example.payload);
+        });
+      });
+    }
+
+    function populateExample(operation, payload) {
+      const form = serviceDetail.querySelector(`form[data-operation-id="${operation.id}"]`);
+      if (!form) return;
+
+      (operation.input?.fields || []).forEach((field) => {
+        const element = form.querySelector(`[name="${field.name}"]`);
+        if (!element || field.type === 'file') return;
+        const value = payload[field.name];
+        if (field.type === 'boolean') {
+          element.checked = Boolean(value);
+        } else {
+          element.value = toFormValue(field, value);
+        }
+      });
+    }
+
+    async function handleOperationSubmit(event) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const serviceId = form.getAttribute('data-service-id');
+      const operationId = form.getAttribute('data-operation-id');
+      const contentType = form.getAttribute('data-content-type');
+      const operation = state.activeDescriptor.operations.find((entry) => entry.id === operationId);
+      const fields = operation?.input?.fields || [];
+
+      try {
+        let response;
+
+        if (contentType === 'multipart') {
+          const formData = new FormData();
+          for (const field of fields) {
+            const element = form.querySelector(`[name="${field.name}"]`);
+            if (!element) continue;
+            const value = parseTypedValue(field, element);
+            if (value === undefined || value === '' || value === null) continue;
+            if (field.type === 'file') {
+              formData.append(field.name, value);
+            } else if (field.type === 'json') {
+              formData.append(field.name, JSON.stringify(value));
+            } else {
+              formData.append(field.name, String(value));
+            }
+          }
+
+          response = await fetch(`/api/services/${serviceId}/operations/${operationId}`, {
+            method: 'POST',
+            body: formData,
+          });
+        } else {
+          const payload = {};
+          for (const field of fields) {
+            const element = form.querySelector(`[name="${field.name}"]`);
+            if (!element) continue;
+            const value = parseTypedValue(field, element);
+            if (value === undefined || value === '') continue;
+            payload[field.name] = value;
+          }
+
+          response = await fetch(`/api/services/${serviceId}/operations/${operationId}`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(payload),
+          });
+        }
+
+        await consumeOperationResponse(serviceId, operationId, response, operation);
+        await refreshStatuses(false);
+      } catch (error) {
+        renderResponse({
+          serviceId,
+          operationId,
+          ok: false,
+          body: { error: error.message },
+          responseKind: 'json',
+        });
+      }
+    }
+
+    async function consumeOperationResponse(serviceId, operationId, response, operation) {
+      const contentType = response.headers.get('content-type') || '';
+      const isJson = contentType.includes('application/json');
+
+      if (isJson) {
+        const body = await response.json();
+        renderResponse({
+          serviceId,
+          operationId,
+          ok: response.ok,
+          status: response.status,
+          body,
+          responseKind: 'json',
+        });
+        return;
+      }
+
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      renderResponse({
+        serviceId,
+        operationId,
+        ok: response.ok,
+        status: response.status,
+        responseKind: operation?.responseKind || (contentType.startsWith('audio/') ? 'audio' : 'binary'),
+        objectUrl,
+        contentType,
+        fileName: (response.headers.get('content-disposition') || '').match(/filename="(.+)"/)?.[1] || `${operationId}.bin`,
+      });
+    }
+
+    function renderResponse(result) {
+      state.lastResult = result;
+      responseMeta.innerHTML = `
+        <span class="meta-chip">${escapeHtml(result.serviceId)}</span>
+        <span class="meta-chip">${escapeHtml(result.operationId)}</span>
+        <span class="meta-chip ${result.ok ? '' : 'danger'}">${result.ok ? 'success' : `HTTP ${result.status || 'error'}`}</span>
+        <span class="meta-chip">${escapeHtml(result.responseKind)}</span>
+      `;
+
+      audioPlayer.hidden = true;
+      audioPlayer.pause();
+      audioPlayer.removeAttribute('src');
+      downloadLink.hidden = true;
+      downloadLink.removeAttribute('href');
+
+      if (result.responseKind === 'audio' && result.objectUrl) {
+        responseOutput.textContent = 'Audio gerado com sucesso. Use o player abaixo ou baixe o arquivo.';
+        audioPlayer.src = result.objectUrl;
+        audioPlayer.hidden = false;
+        downloadLink.href = result.objectUrl;
+        downloadLink.download = result.fileName || 'speech.mp3';
+        downloadLink.textContent = `Baixar ${downloadLink.download}`;
+        downloadLink.hidden = false;
+        return;
+      }
+
+      if (result.responseKind === 'binary' && result.objectUrl) {
+        responseOutput.textContent = 'Resposta binária recebida. Use o link abaixo para baixar o arquivo.';
+        downloadLink.href = result.objectUrl;
+        downloadLink.download = result.fileName || 'result.bin';
+        downloadLink.textContent = `Baixar ${downloadLink.download}`;
+        downloadLink.hidden = false;
+        return;
+      }
+
+      responseOutput.textContent = JSON.stringify(result.body, null, 2);
+    }
+
+    async function openService(serviceId) {
+      state.activeServiceId = serviceId;
+      renderServiceList();
+      serviceDetail.innerHTML = '<div class="loading">Carregando documentação do serviço...</div>';
+      const descriptor = await fetchJson(`/api/services/${serviceId}`);
+      state.activeDescriptor = descriptor;
+      renderServiceDetail();
+    }
+
+    async function refreshStatuses(renderActive = true) {
+      const data = await fetchJson('/api/status');
+      state.statuses = new Map(data.services.map((service) => [service.id, service]));
+      metaLastUpdate.textContent = `Ultima atualizacao: ${new Date().toLocaleTimeString('pt-BR')}`;
+      renderSummary();
+      renderServiceList();
+
+      if (renderActive && state.activeDescriptor) {
+        const nextStatus = state.statuses.get(state.activeDescriptor.id);
+        if (nextStatus) {
+          state.activeDescriptor.status = nextStatus;
+          renderServiceDetail();
+        }
+      }
+    }
+
+    async function bootstrap() {
+      try {
+        const catalog = await fetchJson('/api/services');
+        state.services = catalog.services || [];
+        metaServiceCount.textContent = `Servicos: ${state.services.length}`;
+        renderServiceList();
+        await refreshStatuses(false);
+        if (state.services.length) {
+          await openService(state.services[0].id);
+        }
+      } catch (error) {
+        summaryGrid.innerHTML = `
+          <div class="summary-card">
+            <span class="label">Erro</span>
+            <span class="value">!</span>
+            <div class="hint">${escapeHtml(error.message)}</div>
+          </div>
+        `;
+        serviceList.innerHTML = '<div class="empty-state">Falha ao carregar o catálogo.</div>';
+      }
+    }
+
+    bootstrap();
+    setInterval(() => {
+      refreshStatuses(true).catch(() => {});
+    }, 10000);
   </script>
 </body>
 </html>

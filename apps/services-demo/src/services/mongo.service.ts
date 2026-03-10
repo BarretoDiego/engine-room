@@ -1,10 +1,16 @@
-import { MongoClient } from 'mongodb';
+import { Document, MongoClient } from 'mongodb';
+import { z } from 'zod';
 import { BaseService } from './base.service.js';
 import { ServiceStatus } from '../types/index.js';
+import { jsonSchema, numberish } from '../utils/schema.js';
 
 export class MongoService extends BaseService {
+  id = 'mongo';
   name = 'MongoDB';
+  description = 'Exploracao de collections, consultas, agregacoes e operacoes em lote.';
+  category = 'database' as const;
   private client: MongoClient;
+  private dbName: string;
 
   constructor() {
     super();
@@ -12,40 +18,217 @@ export class MongoService extends BaseService {
     const port = process.env.MONGO_PORT || '27017';
     const user = process.env.MONGO_USER || 'app';
     const password = process.env.MONGO_PASSWORD;
-    const db = process.env.MONGO_DB || 'app';
-
-    const authSource = process.env.MONGO_AUTH_SOURCE || 'app';
+    this.dbName = process.env.MONGO_DB || 'app';
+    const authSource = process.env.MONGO_AUTH_SOURCE || this.dbName;
     const uri = password
-      ? `mongodb://${user}:${encodeURIComponent(password)}@${host}:${port}/${db}?authSource=${authSource}`
-      : `mongodb://${host}:${port}/${db}`;
+      ? `mongodb://${user}:${encodeURIComponent(password)}@${host}:${port}/${this.dbName}?authSource=${authSource}`
+      : `mongodb://${host}:${port}/${this.dbName}`;
 
     this.client = new MongoClient(uri, {
       serverSelectionTimeoutMS: 5000,
     });
+
+    this.setOperations([
+      {
+        id: 'listCollections',
+        capability: 'documents',
+        title: 'List Collections',
+        description: 'Lista as collections do banco configurado.',
+        handler: async () => {
+          const db = await this.getDb();
+          const collections = await db.listCollections().toArray();
+          return { database: this.dbName, collections: collections.map((collection) => collection.name) };
+        },
+      },
+      {
+        id: 'collectionStats',
+        capability: 'documents',
+        title: 'Collection Stats',
+        description: 'Retorna estatisticas basicas de uma collection.',
+        input: {
+          fields: [{ name: 'collection', label: 'Collection', type: 'text', required: true }],
+        },
+        schema: z.object({
+          collection: z.string().min(1),
+        }),
+        handler: async ({ body }) => {
+          const db = await this.getDb();
+          const stats = await db.command({ collStats: body.collection as string });
+          return stats;
+        },
+      },
+      {
+        id: 'find',
+        capability: 'documents',
+        title: 'Find Documents',
+        description: 'Executa um find com filtro e projecao.',
+        input: {
+          fields: [
+            { name: 'collection', label: 'Collection', type: 'text', required: true },
+            { name: 'filter', label: 'Filter JSON', type: 'json', defaultValue: '{}' },
+            { name: 'projection', label: 'Projection JSON', type: 'json', defaultValue: '{}' },
+            { name: 'limit', label: 'Limit', type: 'number', defaultValue: 100 },
+            { name: 'sort', label: 'Sort JSON', type: 'json', defaultValue: '{}' },
+          ],
+        },
+        schema: z.object({
+          collection: z.string().min(1),
+          filter: jsonSchema(z.record(z.string(), z.unknown())).optional().default({}),
+          projection: jsonSchema(z.record(z.string(), z.unknown())).optional().default({}),
+          sort: jsonSchema(z.record(z.string(), z.unknown())).optional().default({}),
+          limit: numberish(1, 1000).optional().default(100),
+        }),
+        handler: async ({ body }) => {
+          const db = await this.getDb();
+          const collection = db.collection(body.collection as string);
+          const cursor = collection
+            .find(body.filter as Document, {
+              projection: body.projection as Document,
+            })
+            .sort(body.sort as Document)
+            .limit((body.limit as number) || 100);
+
+          const rows = await cursor.toArray();
+          return { count: rows.length, rows };
+        },
+      },
+      {
+        id: 'aggregate',
+        capability: 'documents',
+        title: 'Aggregate',
+        description: 'Executa um pipeline de agregacao.',
+        input: {
+          fields: [
+            { name: 'collection', label: 'Collection', type: 'text', required: true },
+            { name: 'pipeline', label: 'Pipeline JSON', type: 'json', required: true, placeholder: '[{"$match":{}}]' },
+            { name: 'limit', label: 'Limit', type: 'number', defaultValue: 100 },
+          ],
+        },
+        schema: z.object({
+          collection: z.string().min(1),
+          pipeline: jsonSchema(z.array(z.record(z.string(), z.unknown()))),
+          limit: numberish(1, 1000).optional().default(100),
+        }),
+        handler: async ({ body }) => {
+          const db = await this.getDb();
+          const rows = await db
+            .collection(body.collection as string)
+            .aggregate(body.pipeline as Document[])
+            .limit((body.limit as number) || 100)
+            .toArray();
+          return { count: rows.length, rows };
+        },
+      },
+      {
+        id: 'insertMany',
+        capability: 'documents',
+        title: 'Insert Many',
+        description: 'Insere varios documentos em uma collection.',
+        dangerous: true,
+        input: {
+          fields: [
+            { name: 'collection', label: 'Collection', type: 'text', required: true },
+            { name: 'documents', label: 'Documents JSON', type: 'json', required: true, placeholder: '[{"name":"Alice"}]' },
+            { name: 'confirm', label: 'Confirm', type: 'boolean', required: true },
+          ],
+        },
+        schema: z.object({
+          collection: z.string().min(1),
+          documents: jsonSchema(z.array(z.record(z.string(), z.unknown())).min(1)),
+          confirm: z.boolean(),
+        }),
+        handler: async ({ body }) => {
+          const db = await this.getDb();
+          const result = await db.collection(body.collection as string).insertMany(body.documents as Document[]);
+          return {
+            insertedCount: result.insertedCount,
+            insertedIds: result.insertedIds,
+          };
+        },
+      },
+      {
+        id: 'updateMany',
+        capability: 'documents',
+        title: 'Update Many',
+        description: 'Atualiza documentos usando filtro e update document.',
+        dangerous: true,
+        input: {
+          fields: [
+            { name: 'collection', label: 'Collection', type: 'text', required: true },
+            { name: 'filter', label: 'Filter JSON', type: 'json', required: true },
+            { name: 'update', label: 'Update JSON', type: 'json', required: true, placeholder: '{"$set":{"active":true}}' },
+            { name: 'confirm', label: 'Confirm', type: 'boolean', required: true },
+          ],
+        },
+        schema: z.object({
+          collection: z.string().min(1),
+          filter: jsonSchema(z.record(z.string(), z.unknown())),
+          update: jsonSchema(z.record(z.string(), z.unknown())),
+          confirm: z.boolean(),
+        }),
+        handler: async ({ body }) => {
+          const db = await this.getDb();
+          const result = await db
+            .collection(body.collection as string)
+            .updateMany(body.filter as Document, body.update as Document);
+          return {
+            matchedCount: result.matchedCount,
+            modifiedCount: result.modifiedCount,
+            upsertedCount: result.upsertedCount,
+          };
+        },
+      },
+      {
+        id: 'deleteMany',
+        capability: 'documents',
+        title: 'Delete Many',
+        description: 'Remove documentos em lote.',
+        dangerous: true,
+        input: {
+          fields: [
+            { name: 'collection', label: 'Collection', type: 'text', required: true },
+            { name: 'filter', label: 'Filter JSON', type: 'json', required: true },
+            { name: 'confirm', label: 'Confirm', type: 'boolean', required: true },
+          ],
+        },
+        schema: z.object({
+          collection: z.string().min(1),
+          filter: jsonSchema(z.record(z.string(), z.unknown())),
+          confirm: z.boolean(),
+        }),
+        handler: async ({ body }) => {
+          const db = await this.getDb();
+          const result = await db.collection(body.collection as string).deleteMany(body.filter as Document);
+          return { deletedCount: result.deletedCount };
+        },
+      },
+    ]);
   }
 
   async getStatus(): Promise<ServiceStatus> {
     try {
       const { result, latency } = await this.measureLatency(async () => {
-        await this.client.connect();
-        const db = this.client.db();
+        const db = await this.getDb();
         const collections = await db.listCollections().toArray();
-        const adminDb = this.client.db('admin');
-        const serverInfo = await adminDb.command({ buildInfo: 1 });
-
+        const serverInfo = await this.client.db('admin').command({ buildInfo: 1 });
         return {
-          collections: collections.map((c) => c.name),
+          collections: collections.map((collection) => collection.name),
           version: serverInfo.version,
         };
       });
 
       return this.success(result, latency);
     } catch (error) {
-      return this.error(error instanceof Error ? error.message : 'Unknown error');
+      return this.error(this.failureToServiceError(error).message);
     }
   }
 
   async close(): Promise<void> {
     await this.client.close();
+  }
+
+  private async getDb() {
+    await this.client.connect();
+    return this.client.db(this.dbName);
   }
 }
