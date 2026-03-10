@@ -51,8 +51,8 @@ export class TTSService extends BaseService {
         responseKind: 'audio',
         input: {
           fields: [
-            { name: 'model', label: 'Model', type: 'text', defaultValue: 'tts-1' },
-            { name: 'voice', label: 'Voice', type: 'text', required: true, defaultValue: 'alloy' },
+            { name: 'model', label: 'Model', type: 'select', defaultValue: 'tts-1', options: [{ label: 'tts-1', value: 'tts-1' }, { label: 'tts-1-hd', value: 'tts-1-hd' }] },
+            { name: 'voice', label: 'Voice', type: 'select', required: true, defaultValue: 'alloy', options: [{ label: 'alloy', value: 'alloy' }, { label: 'echo', value: 'echo' }, { label: 'fable', value: 'fable' }, { label: 'onyx', value: 'onyx' }, { label: 'nova', value: 'nova' }, { label: 'shimmer', value: 'shimmer' }, { label: 'pt-BR-FranciscaNeural', value: 'pt-BR-FranciscaNeural' }, { label: 'pt-BR-AntonioNeural', value: 'pt-BR-AntonioNeural' }, { label: 'en-US-AvaNeural', value: 'en-US-AvaNeural' }] },
             { name: 'input', label: 'Text', type: 'textarea', required: true },
             {
               name: 'response_format',

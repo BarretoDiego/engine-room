@@ -345,6 +345,7 @@
       background: linear-gradient(145deg, rgba(255,255,255,0.88), rgba(244, 240, 232, 0.6));
       border: 1px solid rgba(20, 33, 29, 0.08);
       margin-bottom: 18px;
+      text-align: left;
     }
 
     .service-hero h2 {
@@ -448,6 +449,7 @@
       margin: 0;
       font-size: 1rem;
       letter-spacing: -0.02em;
+      text-align: left;
     }
 
     .operation-summary p {
@@ -455,6 +457,7 @@
       color: var(--muted);
       line-height: 1.55;
       font-size: 0.92rem;
+      text-align: left;
     }
 
     .operation-meta {
@@ -696,6 +699,105 @@
       color: var(--muted);
       line-height: 1.6;
       font-size: 0.94rem;
+    }
+
+    /* JSON Tree Viewer */
+    .json-toolbar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .json-toolbar button {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      background: rgba(255, 255, 255, 0.1);
+      color: #b0c8c0;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .json-toolbar button:hover {
+      background: rgba(255, 255, 255, 0.16);
+      color: #e8f3ef;
+    }
+
+    .json-tree {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      line-height: 1.7;
+      white-space: pre;
+    }
+
+    .json-tree .jt-row {
+      white-space: pre;
+    }
+
+    .json-tree .jt-toggle {
+      display: inline-block;
+      width: 16px;
+      cursor: pointer;
+      user-select: none;
+      color: #6b8f84;
+      text-align: center;
+      transition: transform 0.15s ease;
+    }
+
+    .json-tree .jt-toggle:hover {
+      color: #a0d8c8;
+    }
+
+    .json-tree .jt-toggle.collapsed {
+      transform: rotate(-90deg);
+    }
+
+    .json-tree .jt-key {
+      color: #88c0d0;
+    }
+
+    .json-tree .jt-string {
+      color: #a3be8c;
+    }
+
+    .json-tree .jt-number {
+      color: #d08770;
+    }
+
+    .json-tree .jt-boolean {
+      color: #b48ead;
+    }
+
+    .json-tree .jt-null {
+      color: #6b7280;
+      font-style: italic;
+    }
+
+    .json-tree .jt-bracket {
+      color: #7a8a82;
+    }
+
+    .json-tree .jt-comma {
+      color: #5e6d66;
+    }
+
+    .json-tree .jt-children {
+      overflow: hidden;
+    }
+
+    .json-tree .jt-children.collapsed {
+      display: none;
+    }
+
+    .json-tree .jt-collapsed-preview {
+      color: #5e6d66;
+      font-style: italic;
+      display: none;
+    }
+
+    .json-tree .jt-toggle.collapsed ~ .jt-collapsed-preview {
+      display: inline;
     }
 
     .audio-player {
@@ -1313,7 +1415,147 @@
         return;
       }
 
-      responseOutput.textContent = JSON.stringify(result.body, null, 2);
+      renderJsonTree(responseOutput, result.body);
+    }
+
+    /* ── JSON Tree Viewer ── */
+
+    function renderJsonTree(container, data) {
+      container.className = 'response-output';
+      container.innerHTML = '';
+
+      const toolbar = document.createElement('div');
+      toolbar.className = 'json-toolbar';
+
+      const expandAllBtn = document.createElement('button');
+      expandAllBtn.type = 'button';
+      expandAllBtn.textContent = 'Expand All';
+      expandAllBtn.addEventListener('click', () => {
+        container.querySelectorAll('.jt-toggle.collapsed').forEach(toggle => {
+          toggle.click();
+        });
+      });
+
+      const collapseAllBtn = document.createElement('button');
+      collapseAllBtn.type = 'button';
+      collapseAllBtn.textContent = 'Collapse All';
+      collapseAllBtn.addEventListener('click', () => {
+        container.querySelectorAll('.jt-toggle:not(.collapsed)').forEach(toggle => {
+          toggle.click();
+        });
+      });
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.textContent = 'Copy JSON';
+      copyBtn.addEventListener('click', () => {
+        navigator.clipboard.writeText(JSON.stringify(data, null, 2)).then(() => {
+          copyBtn.textContent = 'Copied!';
+          setTimeout(() => { copyBtn.textContent = 'Copy JSON'; }, 1500);
+        });
+      });
+
+      toolbar.append(expandAllBtn, collapseAllBtn, copyBtn);
+      container.appendChild(toolbar);
+
+      const tree = document.createElement('div');
+      tree.className = 'json-tree';
+      tree.appendChild(buildNode(data, '', 0, false));
+      container.appendChild(tree);
+    }
+
+    function buildNode(value, key, depth, isLast) {
+      const indent = '  '.repeat(depth);
+      const frag = document.createDocumentFragment();
+      const comma = isLast ? '' : ',';
+      const keyPrefix = key !== '' ? `<span class="jt-key">"${escapeHtml(key)}"</span>: ` : '';
+
+      if (value === null) {
+        const row = el('div', 'jt-row');
+        row.innerHTML = `${indent}${keyPrefix}<span class="jt-null">null</span><span class="jt-comma">${comma}</span>`;
+        frag.appendChild(row);
+      } else if (typeof value === 'string') {
+        const row = el('div', 'jt-row');
+        row.innerHTML = `${indent}${keyPrefix}<span class="jt-string">"${escapeHtml(value)}"</span><span class="jt-comma">${comma}</span>`;
+        frag.appendChild(row);
+      } else if (typeof value === 'number') {
+        const row = el('div', 'jt-row');
+        row.innerHTML = `${indent}${keyPrefix}<span class="jt-number">${value}</span><span class="jt-comma">${comma}</span>`;
+        frag.appendChild(row);
+      } else if (typeof value === 'boolean') {
+        const row = el('div', 'jt-row');
+        row.innerHTML = `${indent}${keyPrefix}<span class="jt-boolean">${value}</span><span class="jt-comma">${comma}</span>`;
+        frag.appendChild(row);
+      } else if (Array.isArray(value)) {
+        frag.appendChild(buildCollapsible(value, key, depth, isLast, '[', ']'));
+      } else if (typeof value === 'object') {
+        frag.appendChild(buildCollapsible(value, key, depth, isLast, '{', '}'));
+      }
+
+      return frag;
+    }
+
+    function buildCollapsible(value, key, depth, isLast, openBracket, closeBracket) {
+      const indent = '  '.repeat(depth);
+      const childIndent = '  '.repeat(depth + 1);
+      const comma = isLast ? '' : ',';
+      const keyPrefix = key !== '' ? `<span class="jt-key">"${escapeHtml(key)}"</span>: ` : '';
+      const entries = Array.isArray(value) ? value.map((v, i) => [String(i), v]) : Object.entries(value);
+      const count = entries.length;
+
+      const wrapper = el('div', 'jt-node');
+
+      if (count === 0) {
+        const row = el('div', 'jt-row');
+        row.innerHTML = `${indent}${keyPrefix}<span class="jt-bracket">${openBracket}${closeBracket}</span><span class="jt-comma">${comma}</span>`;
+        wrapper.appendChild(row);
+        return wrapper;
+      }
+
+      // Opening row with toggle
+      const openRow = el('div', 'jt-row');
+      const preview = Array.isArray(value)
+        ? `${count} item${count !== 1 ? 's' : ''}`
+        : `${count} key${count !== 1 ? 's' : ''}`;
+
+      openRow.innerHTML = `${indent}${keyPrefix}<span class="jt-toggle" role="button" tabindex="0">▼</span><span class="jt-bracket">${openBracket}</span><span class="jt-collapsed-preview"> ${preview} …</span>`;
+      wrapper.appendChild(openRow);
+
+      // Children container
+      const children = el('div', 'jt-children');
+      entries.forEach(([k, v], i) => {
+        const childKey = Array.isArray(value) ? '' : k;
+        children.appendChild(buildNode(v, childKey, depth + 1, i === count - 1));
+      });
+      wrapper.appendChild(children);
+
+      // Closing row
+      const closeRow = el('div', 'jt-row jt-close-bracket');
+      closeRow.innerHTML = `${indent}<span class="jt-bracket">${closeBracket}</span><span class="jt-comma">${comma}</span>`;
+      wrapper.appendChild(closeRow);
+
+      // Toggle logic
+      const toggle = openRow.querySelector('.jt-toggle');
+      toggle.addEventListener('click', () => {
+        const isCollapsed = toggle.classList.toggle('collapsed');
+        children.classList.toggle('collapsed', isCollapsed);
+        closeRow.style.display = isCollapsed ? 'none' : '';
+      });
+
+      toggle.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          toggle.click();
+        }
+      });
+
+      return wrapper;
+    }
+
+    function el(tag, className) {
+      const element = document.createElement(tag);
+      if (className) element.className = className;
+      return element;
     }
 
     async function openService(serviceId) {

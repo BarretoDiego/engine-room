@@ -60,7 +60,7 @@ export class MinioService extends BaseService {
         input: {
           fields: [
             { name: 'bucket', label: 'Bucket', type: 'text', required: true },
-            { name: 'region', label: 'Region', type: 'text', defaultValue: 'us-east-1' },
+            { name: 'region', label: 'Region', type: 'select', defaultValue: 'us-east-1', options: [{ label: 'us-east-1', value: 'us-east-1' }, { label: 'us-west-2', value: 'us-west-2' }, { label: 'eu-west-1', value: 'eu-west-1' }, { label: 'sa-east-1', value: 'sa-east-1' }, { label: 'ap-southeast-1', value: 'ap-southeast-1' }] },
             { name: 'confirm', label: 'Confirm', type: 'boolean', required: true },
           ],
         },

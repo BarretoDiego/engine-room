@@ -44,7 +44,7 @@ export class WhisperService extends BaseService {
           contentType: 'multipart',
           fields: [
             { name: 'audio_file', label: 'Audio File', type: 'file', required: true, accept: 'audio/*' },
-            { name: 'language', label: 'Language', type: 'text' },
+            { name: 'language', label: 'Language', type: 'select', options: [{ label: 'Português', value: 'pt' }, { label: 'English', value: 'en' }, { label: 'Español', value: 'es' }, { label: 'Français', value: 'fr' }, { label: 'Deutsch', value: 'de' }, { label: 'Italiano', value: 'it' }, { label: '日本語', value: 'ja' }, { label: '中文', value: 'zh' }, { label: 'Auto-detect', value: '' }], defaultValue: 'pt' },
             { name: 'initial_prompt', label: 'Initial Prompt', type: 'textarea' },
             { name: 'word_timestamps', label: 'Word Timestamps', type: 'boolean', defaultValue: false },
             { name: 'confirm', label: 'Confirm', type: 'boolean', required: true },

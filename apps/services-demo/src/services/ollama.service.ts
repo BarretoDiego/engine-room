@@ -33,7 +33,7 @@ export class OllamaService extends BaseService {
         title: 'Show Model',
         description: 'Retorna informacoes detalhadas de um modelo.',
         input: {
-          fields: [{ name: 'model', label: 'Model', type: 'text', required: true }],
+          fields: [{ name: 'model', label: 'Model', type: 'select', required: true, options: [{ label: 'llama3.2:3b', value: 'llama3.2:3b' }, { label: 'nomic-embed-text', value: 'nomic-embed-text' }] }],
         },
         schema: z.object({
           model: z.string().min(1),
@@ -66,7 +66,7 @@ export class OllamaService extends BaseService {
         dangerous: true,
         input: {
           fields: [
-            { name: 'model', label: 'Model', type: 'text', required: true },
+            { name: 'model', label: 'Model', type: 'select', required: true, options: [{ label: 'llama3.2:3b', value: 'llama3.2:3b' }, { label: 'nomic-embed-text', value: 'nomic-embed-text' }] },
             { name: 'confirm', label: 'Confirm', type: 'boolean', required: true },
           ],
         },
@@ -84,7 +84,7 @@ export class OllamaService extends BaseService {
         dangerous: true,
         input: {
           fields: [
-            { name: 'model', label: 'Model', type: 'text', required: true },
+            { name: 'model', label: 'Model', type: 'select', required: true, options: [{ label: 'llama3.2:3b', value: 'llama3.2:3b' }, { label: 'nomic-embed-text', value: 'nomic-embed-text' }] },
             { name: 'prompt', label: 'Prompt', type: 'textarea', required: true },
             { name: 'system', label: 'System', type: 'textarea' },
             { name: 'options', label: 'Options JSON', type: 'json', defaultValue: '{}' },
@@ -117,7 +117,7 @@ export class OllamaService extends BaseService {
         dangerous: true,
         input: {
           fields: [
-            { name: 'model', label: 'Model', type: 'text', required: true },
+            { name: 'model', label: 'Model', type: 'select', required: true, options: [{ label: 'llama3.2:3b', value: 'llama3.2:3b' }, { label: 'nomic-embed-text', value: 'nomic-embed-text' }] },
             { name: 'messages', label: 'Messages JSON', type: 'json', required: true, placeholder: '[{"role":"user","content":"hello"}]' },
             { name: 'options', label: 'Options JSON', type: 'json', defaultValue: '{}' },
             { name: 'confirm', label: 'Confirm', type: 'boolean', required: true },
@@ -154,7 +154,7 @@ export class OllamaService extends BaseService {
         dangerous: true,
         input: {
           fields: [
-            { name: 'model', label: 'Model', type: 'text', required: true },
+            { name: 'model', label: 'Model', type: 'select', required: true, options: [{ label: 'llama3.2:3b', value: 'llama3.2:3b' }, { label: 'nomic-embed-text', value: 'nomic-embed-text' }] },
             { name: 'input', label: 'Input', type: 'textarea', required: true },
             { name: 'truncate', label: 'Truncate', type: 'boolean', defaultValue: true },
             { name: 'confirm', label: 'Confirm', type: 'boolean', required: true },

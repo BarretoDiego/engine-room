@@ -52,7 +52,19 @@ export class RedisService extends BaseService {
         title: 'Info',
         description: 'Retorna as secoes INFO do Redis.',
         input: {
-          fields: [{ name: 'section', label: 'Section', type: 'text', defaultValue: 'server' }],
+          fields: [{
+            name: 'section', label: 'Section', type: 'select', defaultValue: 'server',
+            options: [
+              { label: 'server', value: 'server' },
+              { label: 'clients', value: 'clients' },
+              { label: 'memory', value: 'memory' },
+              { label: 'stats', value: 'stats' },
+              { label: 'replication', value: 'replication' },
+              { label: 'cpu', value: 'cpu' },
+              { label: 'keyspace', value: 'keyspace' },
+              { label: 'all', value: 'all' },
+            ],
+          }],
         },
         schema: z.object({
           section: z.string().default('server'),

@@ -448,7 +448,7 @@ export class LocalstackService extends BaseService {
         input: {
           fields: [
             { name: 'topicArn', label: 'Topic ARN', type: 'text', required: true },
-            { name: 'protocol', label: 'Protocol', type: 'text', required: true, defaultValue: 'sqs' },
+            { name: 'protocol', label: 'Protocol', type: 'select', required: true, defaultValue: 'sqs', options: [{ label: 'sqs', value: 'sqs' }, { label: 'email', value: 'email' }, { label: 'http', value: 'http' }, { label: 'https', value: 'https' }, { label: 'lambda', value: 'lambda' }, { label: 'email-json', value: 'email-json' }] },
             { name: 'endpoint', label: 'Endpoint', type: 'text', required: true },
             { name: 'confirm', label: 'Confirm', type: 'boolean', required: true },
           ],
@@ -684,7 +684,7 @@ export class LocalstackService extends BaseService {
           fields: [
             { name: 'functionName', label: 'Function Name', type: 'text', required: true },
             { name: 'payload', label: 'Payload JSON', type: 'json', defaultValue: '{}' },
-            { name: 'invocationType', label: 'Invocation Type', type: 'text', defaultValue: 'RequestResponse' },
+            { name: 'invocationType', label: 'Invocation Type', type: 'select', defaultValue: 'RequestResponse', options: [{ label: 'RequestResponse', value: 'RequestResponse' }, { label: 'Event', value: 'Event' }, { label: 'DryRun', value: 'DryRun' }] },
             { name: 'confirm', label: 'Confirm', type: 'boolean', required: true },
           ],
         },
