@@ -14,8 +14,9 @@ export class MongoService extends BaseService {
     const password = process.env.MONGO_PASSWORD;
     const db = process.env.MONGO_DB || 'app';
 
+    const authSource = process.env.MONGO_AUTH_SOURCE || 'app';
     const uri = password
-      ? `mongodb://${user}:${encodeURIComponent(password)}@${host}:${port}/${db}?authSource=admin`
+      ? `mongodb://${user}:${encodeURIComponent(password)}@${host}:${port}/${db}?authSource=${authSource}`
       : `mongodb://${host}:${port}/${db}`;
 
     this.client = new MongoClient(uri, {

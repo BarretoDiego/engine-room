@@ -137,7 +137,8 @@ var MongoService = class extends BaseService {
     const user = process.env.MONGO_USER || "app";
     const password = process.env.MONGO_PASSWORD;
     const db = process.env.MONGO_DB || "app";
-    const uri = password ? `mongodb://${user}:${encodeURIComponent(password)}@${host}:${port}/${db}?authSource=admin` : `mongodb://${host}:${port}/${db}`;
+    const authSource = process.env.MONGO_AUTH_SOURCE || "app";
+    const uri = password ? `mongodb://${user}:${encodeURIComponent(password)}@${host}:${port}/${db}?authSource=${authSource}` : `mongodb://${host}:${port}/${db}`;
     this.client = new MongoClient(uri, {
       serverSelectionTimeoutMS: 5e3
     });
@@ -366,13 +367,10 @@ var QdrantService = class extends BaseService {
   async getStatus() {
     try {
       const { result, latency } = await this.measureLatency(async () => {
-        const [collectionsRes, healthRes] = await Promise.all([
-          axios.get(`${this.endpoint}/collections`, { timeout: 5e3 }),
-          axios.get(`${this.endpoint}/health`, { timeout: 5e3 })
-        ]);
+        const collectionsRes = await axios.get(`${this.endpoint}/collections`, { timeout: 5e3 });
         return {
           collections: collectionsRes.data.result?.collections?.map((c) => c.name) || [],
-          status: healthRes.data.status || "ok"
+          status: collectionsRes.data.status || "ok"
         };
       });
       return this.success(result, latency);

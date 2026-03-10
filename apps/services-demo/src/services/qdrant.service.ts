@@ -14,14 +14,11 @@ export class QdrantService extends BaseService {
   async getStatus(): Promise<ServiceStatus> {
     try {
       const { result, latency } = await this.measureLatency(async () => {
-        const [collectionsRes, healthRes] = await Promise.all([
-          axios.get(`${this.endpoint}/collections`, { timeout: 5000 }),
-          axios.get(`${this.endpoint}/health`, { timeout: 5000 }),
-        ]);
+        const collectionsRes = await axios.get(`${this.endpoint}/collections`, { timeout: 5000 });
 
         return {
           collections: collectionsRes.data.result?.collections?.map((c: { name: string }) => c.name) || [],
-          status: healthRes.data.status || 'ok',
+          status: collectionsRes.data.status || 'ok',
         };
       });
 

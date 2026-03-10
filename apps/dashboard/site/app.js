@@ -42,6 +42,7 @@ const dashboardData = {
     "filebrowser",
     "n8n",
     "open-webui",
+    "services-demo",
     "convex"
   ],
   services: [
@@ -318,21 +319,22 @@ const dashboardData = {
     },
     {
       id: "services-demo",
-      group: "data",
+      group: "access",
       name: "Services Demo",
       status: "up",
       surface: "ui-api",
       access: "public",
       auth: "sem auth",
-      summary: "API de demonstracao que conecta a todos os servicos do homelab para verificacao de status.",
+      summary: "Interface web e API que conecta a todos os servicos do homelab para verificacao de status em tempo real.",
       endpoints: [
-        endpoint("Public URL", "https://services-demo.homelab.example.com", "public", "https://services-demo.homelab.example.com"),
-        endpoint("Local URL", "http://127.0.0.1:3020", "local"),
+        endpoint("Public UI", "https://services-demo.homelab.example.com", "public", "https://services-demo.homelab.example.com"),
+        endpoint("Local UI", "http://127.0.0.1:3020", "local"),
         endpoint("All Status", "/api/status", "public", "https://services-demo.homelab.example.com/api/status"),
-        endpoint("Services List", "/api/services", "public", "https://services-demo.homelab.example.com/api/services")
+        endpoint("Services List", "/api/services", "public", "https://services-demo.homelab.example.com/api/services"),
+        endpoint("Health", "/health", "public", "https://services-demo.homelab.example.com/health")
       ],
-      tags: ["api", "demo", "monitoring"],
-      notes: ["Retorna status e informacoes basicas de todos os servicos."]
+      tags: ["api", "demo", "monitoring", "status"],
+      notes: ["UI com cards de status em tempo real com auto-refresh.", "Monitora: PostgreSQL, MySQL, MongoDB, Redis, RabbitMQ, MinIO, LocalStack, Qdrant, Ollama, Whisper, TTS"]
     },
     {
       id: "localstack-api",
