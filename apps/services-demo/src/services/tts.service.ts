@@ -2,6 +2,7 @@ import axios, { AxiosInstance } from 'axios';
 import { z } from 'zod';
 import { BaseService } from './base.service.js';
 import { ServiceStatus } from '../types/index.js';
+import { jsonSchema } from '../utils/schema.js';
 
 export class TTSService extends BaseService {
   id = 'tts';
@@ -108,6 +109,62 @@ export class TTSService extends BaseService {
             `speech.${body.response_format}`,
             'audio'
           );
+        },
+      },
+      {
+        id: 'rawApiRequest',
+        capability: 'diagnostics',
+        title: 'Raw API Request',
+        description: 'Executa uma chamada arbitraria contra a API do TTS, incluindo respostas binarias quando necessario.',
+        dangerous: true,
+        input: {
+          fields: [
+            {
+              name: 'method',
+              label: 'HTTP Method',
+              type: 'select',
+              options: [
+                { label: 'GET', value: 'get' },
+                { label: 'POST', value: 'post' },
+              ],
+              defaultValue: 'get',
+            },
+            { name: 'path', label: 'API Path', type: 'text', required: true, placeholder: '/v1/models' },
+            { name: 'body', label: 'Body JSON', type: 'json', defaultValue: '{}' },
+            { name: 'useAuth', label: 'Use Bearer Auth', type: 'boolean', defaultValue: true },
+            { name: 'expectBinary', label: 'Expect Binary', type: 'boolean', defaultValue: false },
+            { name: 'confirm', label: 'Confirm', type: 'boolean', required: true },
+          ],
+        },
+        schema: z.object({
+          method: z.enum(['get', 'post']).default('get'),
+          path: z.string().min(1),
+          body: jsonSchema(z.unknown()).optional().default({}),
+          useAuth: z.boolean().optional().default(true),
+          expectBinary: z.boolean().optional().default(false),
+          confirm: z.boolean(),
+        }),
+        handler: async ({ body }) => {
+          const response = await this.api.request({
+            method: body.method as 'get' | 'post',
+            url: String(body.path).startsWith('/') ? String(body.path) : `/${String(body.path)}`,
+            data: body.body,
+            responseType: body.expectBinary ? 'arraybuffer' : 'json',
+            headers: body.useAuth ? { Authorization: `Bearer ${this.apiKey}` } : undefined,
+          });
+
+          if (body.expectBinary) {
+            const path = String(body.path);
+            const extension = path.includes('audio') ? 'mp3' : 'bin';
+            return this.binary(
+              Buffer.from(response.data),
+              response.headers['content-type'] || 'application/octet-stream',
+              `tts-response.${extension}`,
+              response.headers['content-type']?.startsWith('audio/') ? 'audio' : 'binary'
+            );
+          }
+
+          return response.data;
         },
       },
     ]);

@@ -202,6 +202,70 @@ export class MongoService extends BaseService {
           return { deletedCount: result.deletedCount };
         },
       },
+      {
+        id: 'bulkWrite',
+        capability: 'documents',
+        title: 'Bulk Write',
+        description: 'Executa operacoes nativas de bulkWrite para cobrir cenarios nao previstos no catalogo curado.',
+        dangerous: true,
+        input: {
+          fields: [
+            { name: 'collection', label: 'Collection', type: 'text', required: true },
+            {
+              name: 'operations',
+              label: 'Operations JSON',
+              type: 'json',
+              required: true,
+              placeholder: '[{"insertOne":{"document":{"name":"Alice"}}}]',
+            },
+            { name: 'ordered', label: 'Ordered', type: 'boolean', defaultValue: true },
+            { name: 'confirm', label: 'Confirm', type: 'boolean', required: true },
+          ],
+        },
+        schema: z.object({
+          collection: z.string().min(1),
+          operations: jsonSchema(z.array(z.record(z.string(), z.unknown())).min(1)),
+          ordered: z.boolean().optional().default(true),
+          confirm: z.boolean(),
+        }),
+        handler: async ({ body }) => {
+          const db = await this.getDb();
+          const result = await db.collection(body.collection as string).bulkWrite(body.operations as never[], {
+            ordered: (body.ordered as boolean) ?? true,
+          });
+          return {
+            insertedCount: result.insertedCount,
+            matchedCount: result.matchedCount,
+            modifiedCount: result.modifiedCount,
+            deletedCount: result.deletedCount,
+            upsertedCount: result.upsertedCount,
+            upsertedIds: result.upsertedIds,
+          };
+        },
+      },
+      {
+        id: 'command',
+        capability: 'diagnostics',
+        title: 'Run Command',
+        description: 'Executa qualquer comando nativo do MongoDB no banco atual ou em outro database informado.',
+        dangerous: true,
+        input: {
+          fields: [
+            { name: 'command', label: 'Command JSON', type: 'json', required: true, placeholder: '{"buildInfo":1}' },
+            { name: 'database', label: 'Database', type: 'text', defaultValue: this.dbName },
+            { name: 'confirm', label: 'Confirm', type: 'boolean', required: true },
+          ],
+        },
+        schema: z.object({
+          command: jsonSchema(z.record(z.string(), z.unknown())),
+          database: z.string().optional().default(this.dbName),
+          confirm: z.boolean(),
+        }),
+        handler: async ({ body }) => {
+          await this.client.connect();
+          return this.client.db((body.database as string) || this.dbName).command(body.command as Document);
+        },
+      },
     ]);
   }
 

@@ -80,6 +80,52 @@ export class WhisperService extends BaseService {
         }),
         handler: async ({ body, files }) => this.submitAudio('translate', body, files.audio_file?.[0]),
       },
+      {
+        id: 'rawApiRequest',
+        capability: 'diagnostics',
+        title: 'Raw API Request',
+        description: 'Executa uma chamada arbitraria na API HTTP do Whisper para cobrir rotas nao modeladas.',
+        dangerous: true,
+        input: {
+          fields: [
+            {
+              name: 'method',
+              label: 'HTTP Method',
+              type: 'select',
+              options: [
+                { label: 'GET', value: 'get' },
+                { label: 'POST', value: 'post' },
+              ],
+              defaultValue: 'get',
+            },
+            { name: 'path', label: 'API Path', type: 'text', required: true, placeholder: '/health' },
+            { name: 'body', label: 'Body JSON', type: 'json', defaultValue: '{}' },
+            { name: 'confirm', label: 'Confirm', type: 'boolean', required: true },
+          ],
+        },
+        schema: z.object({
+          method: z.enum(['get', 'post']).default('get'),
+          path: z.string().min(1),
+          body: z.preprocess((value) => {
+            if (typeof value !== 'string') return value;
+            if (!value.trim()) return {};
+            try {
+              return JSON.parse(value);
+            } catch {
+              return value;
+            }
+          }, z.unknown()).optional().default({}),
+          confirm: z.boolean(),
+        }),
+        handler: async ({ body }) => {
+          const response = await this.api.request({
+            method: body.method as 'get' | 'post',
+            url: String(body.path).startsWith('/') ? String(body.path) : `/${String(body.path)}`,
+            data: body.body,
+          });
+          return response.data;
+        },
+      },
     ]);
   }
 

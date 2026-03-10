@@ -220,6 +220,47 @@ export class QdrantService extends BaseService {
             })
           ),
       },
+      {
+        id: 'rawApiRequest',
+        capability: 'diagnostics',
+        title: 'Raw API Request',
+        description: 'Executa uma chamada arbitraria contra a API HTTP do Qdrant para cobrir endpoints nao catalogados.',
+        dangerous: true,
+        input: {
+          fields: [
+            {
+              name: 'method',
+              label: 'HTTP Method',
+              type: 'select',
+              options: [
+                { label: 'GET', value: 'get' },
+                { label: 'POST', value: 'post' },
+                { label: 'PUT', value: 'put' },
+                { label: 'DELETE', value: 'delete' },
+                { label: 'PATCH', value: 'patch' },
+              ],
+              defaultValue: 'get',
+            },
+            { name: 'path', label: 'API Path', type: 'text', required: true, placeholder: '/collections' },
+            { name: 'body', label: 'Body JSON', type: 'json', defaultValue: '{}' },
+            { name: 'confirm', label: 'Confirm', type: 'boolean', required: true },
+          ],
+        },
+        schema: z.object({
+          method: z.enum(['get', 'post', 'put', 'delete', 'patch']).default('get'),
+          path: z.string().min(1),
+          body: jsonSchema(z.unknown()).optional().default({}),
+          confirm: z.boolean(),
+        }),
+        handler: async ({ body }) => {
+          const response = await this.api.request({
+            method: body.method as 'get' | 'post' | 'put' | 'delete' | 'patch',
+            url: String(body.path).startsWith('/') ? String(body.path) : `/${String(body.path)}`,
+            data: body.body,
+          });
+          return response.data;
+        },
+      },
     ]);
   }
 

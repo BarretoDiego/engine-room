@@ -840,6 +840,70 @@ var MongoService = class extends BaseService {
           const result = await db.collection(body.collection).deleteMany(body.filter);
           return { deletedCount: result.deletedCount };
         }
+      },
+      {
+        id: "bulkWrite",
+        capability: "documents",
+        title: "Bulk Write",
+        description: "Executa operacoes nativas de bulkWrite para cobrir cenarios nao previstos no catalogo curado.",
+        dangerous: true,
+        input: {
+          fields: [
+            { name: "collection", label: "Collection", type: "text", required: true },
+            {
+              name: "operations",
+              label: "Operations JSON",
+              type: "json",
+              required: true,
+              placeholder: '[{"insertOne":{"document":{"name":"Alice"}}}]'
+            },
+            { name: "ordered", label: "Ordered", type: "boolean", defaultValue: true },
+            { name: "confirm", label: "Confirm", type: "boolean", required: true }
+          ]
+        },
+        schema: z4.object({
+          collection: z4.string().min(1),
+          operations: jsonSchema(z4.array(z4.record(z4.string(), z4.unknown())).min(1)),
+          ordered: z4.boolean().optional().default(true),
+          confirm: z4.boolean()
+        }),
+        handler: async ({ body }) => {
+          const db = await this.getDb();
+          const result = await db.collection(body.collection).bulkWrite(body.operations, {
+            ordered: body.ordered ?? true
+          });
+          return {
+            insertedCount: result.insertedCount,
+            matchedCount: result.matchedCount,
+            modifiedCount: result.modifiedCount,
+            deletedCount: result.deletedCount,
+            upsertedCount: result.upsertedCount,
+            upsertedIds: result.upsertedIds
+          };
+        }
+      },
+      {
+        id: "command",
+        capability: "diagnostics",
+        title: "Run Command",
+        description: "Executa qualquer comando nativo do MongoDB no banco atual ou em outro database informado.",
+        dangerous: true,
+        input: {
+          fields: [
+            { name: "command", label: "Command JSON", type: "json", required: true, placeholder: '{"buildInfo":1}' },
+            { name: "database", label: "Database", type: "text", defaultValue: this.dbName },
+            { name: "confirm", label: "Confirm", type: "boolean", required: true }
+          ]
+        },
+        schema: z4.object({
+          command: jsonSchema(z4.record(z4.string(), z4.unknown())),
+          database: z4.string().optional().default(this.dbName),
+          confirm: z4.boolean()
+        }),
+        handler: async ({ body }) => {
+          await this.client.connect();
+          return this.client.db(body.database || this.dbName).command(body.command);
+        }
       }
     ]);
   }
@@ -1541,6 +1605,42 @@ var RabbitMQService = class extends BaseService {
           );
           return { ok: true };
         }
+      },
+      {
+        id: "rawApiRequest",
+        capability: "diagnostics",
+        title: "Raw Management API Request",
+        description: "Executa uma chamada arbitraria contra a RabbitMQ Management API para cobrir endpoints nao mapeados.",
+        dangerous: true,
+        input: {
+          fields: [
+            {
+              name: "method",
+              label: "HTTP Method",
+              type: "select",
+              options: [
+                { label: "GET", value: "get" },
+                { label: "POST", value: "post" },
+                { label: "PUT", value: "put" },
+                { label: "DELETE", value: "delete" }
+              ],
+              defaultValue: "get"
+            },
+            { name: "path", label: "API Path", type: "text", required: true, placeholder: "/connections" },
+            { name: "body", label: "Body JSON", type: "json", defaultValue: "{}" },
+            { name: "confirm", label: "Confirm", type: "boolean", required: true }
+          ]
+        },
+        schema: z6.object({
+          method: z6.enum(["get", "post", "put", "delete"]).default("get"),
+          path: z6.string().min(1),
+          body: jsonSchema(z6.unknown()).optional().default({}),
+          confirm: z6.boolean()
+        }),
+        handler: async ({ body }) => {
+          const path2 = String(body.path).startsWith("/") ? String(body.path) : `/${String(body.path)}`;
+          return this.request(body.method, path2, body.body);
+        }
       }
     ]);
   }
@@ -1835,6 +1935,115 @@ var MinioService = class extends BaseService {
         handler: async ({ body }) => {
           await this.client.setBucketPolicy(body.bucket, JSON.stringify(body.policy));
           return { ok: true, bucket: body.bucket };
+        }
+      },
+      {
+        id: "presignedGetObject",
+        capability: "storage",
+        title: "Presigned Get URL",
+        description: "Gera uma URL assinada para download de objeto.",
+        input: {
+          fields: [
+            { name: "bucket", label: "Bucket", type: "text", required: true },
+            { name: "key", label: "Object Key", type: "text", required: true },
+            { name: "expirySeconds", label: "Expiry Seconds", type: "number", defaultValue: 3600 }
+          ]
+        },
+        schema: z7.object({
+          bucket: z7.string().min(3),
+          key: z7.string().min(1),
+          expirySeconds: z7.preprocess((value) => Number(value || 3600), z7.number().min(1).max(604800)).optional().default(3600)
+        }),
+        handler: async ({ body }) => ({
+          bucket: body.bucket,
+          key: body.key,
+          url: await this.client.presignedGetObject(
+            body.bucket,
+            body.key,
+            body.expirySeconds
+          )
+        })
+      },
+      {
+        id: "presignedPutObject",
+        capability: "storage",
+        title: "Presigned Put URL",
+        description: "Gera uma URL assinada para upload direto de objeto.",
+        dangerous: true,
+        input: {
+          fields: [
+            { name: "bucket", label: "Bucket", type: "text", required: true },
+            { name: "key", label: "Object Key", type: "text", required: true },
+            { name: "expirySeconds", label: "Expiry Seconds", type: "number", defaultValue: 3600 },
+            { name: "confirm", label: "Confirm", type: "boolean", required: true }
+          ]
+        },
+        schema: z7.object({
+          bucket: z7.string().min(3),
+          key: z7.string().min(1),
+          expirySeconds: z7.preprocess((value) => Number(value || 3600), z7.number().min(1).max(604800)).optional().default(3600),
+          confirm: z7.boolean()
+        }),
+        handler: async ({ body }) => ({
+          bucket: body.bucket,
+          key: body.key,
+          url: await this.client.presignedPutObject(
+            body.bucket,
+            body.key,
+            body.expirySeconds
+          )
+        })
+      },
+      {
+        id: "clientMethod",
+        capability: "storage",
+        title: "Native Client Method",
+        description: "Executa um metodo nativo do client MinIO para cobrir funcionalidades fora do catalogo curado.",
+        dangerous: true,
+        responseKind: "json",
+        input: {
+          contentType: "multipart",
+          fields: [
+            { name: "method", label: "Client Method", type: "text", required: true, placeholder: "bucketExists" },
+            {
+              name: "args",
+              label: "Args JSON",
+              type: "json",
+              required: true,
+              placeholder: '["bucket-name"]'
+            },
+            { name: "file", label: "Optional File", type: "file", accept: "*/*" },
+            { name: "confirm", label: "Confirm", type: "boolean", required: true }
+          ]
+        },
+        schema: z7.object({
+          method: z7.string().min(1),
+          args: jsonSchema(z7.array(z7.unknown())),
+          confirm: z7.boolean()
+        }),
+        handler: async ({ body, files }) => {
+          const methodName = body.method;
+          const fn = this.client[methodName];
+          if (typeof fn !== "function") {
+            throw new ServiceInvocationError("validation_error", `Unknown MinIO client method '${methodName}'`, 400);
+          }
+          const file = files.file?.[0];
+          const args = body.args.map((arg) => {
+            if (arg === "__file_buffer__") return file?.buffer;
+            if (arg === "__file_size__") return file?.size;
+            if (arg === "__file_name__") return file?.originalname;
+            if (arg === "__file_mime__") return file?.mimetype;
+            return arg;
+          });
+          const result = await fn.apply(this.client, args);
+          if (result && typeof result === "object" && "on" in result && typeof result.on === "function") {
+            return this.binary(await streamToBuffer(result), "application/octet-stream");
+          }
+          return {
+            method: methodName,
+            args,
+            result
+          };
         }
       }
     ]);
@@ -2793,6 +3002,55 @@ var LocalstackService = class extends BaseService {
             limit: body.limit
           })
         )
+      },
+      {
+        id: "rawHttpRequest",
+        capability: "diagnostics",
+        title: "Raw LocalStack HTTP Request",
+        description: "Executa uma chamada HTTP arbitraria no endpoint do LocalStack para cobrir rotas nao modeladas no toolkit curado.",
+        dangerous: true,
+        input: {
+          fields: [
+            {
+              name: "method",
+              label: "HTTP Method",
+              type: "select",
+              options: [
+                { label: "GET", value: "get" },
+                { label: "POST", value: "post" },
+                { label: "PUT", value: "put" },
+                { label: "DELETE", value: "delete" }
+              ],
+              defaultValue: "get"
+            },
+            { name: "path", label: "Path", type: "text", required: true, placeholder: "/_localstack/health" },
+            { name: "headers", label: "Headers JSON", type: "json", defaultValue: "{}" },
+            { name: "body", label: "Body JSON/Text", type: "json", defaultValue: "{}" },
+            { name: "confirm", label: "Confirm", type: "boolean", required: true }
+          ]
+        },
+        schema: z8.object({
+          method: z8.enum(["get", "post", "put", "delete"]).default("get"),
+          path: z8.string().min(1),
+          headers: jsonSchema(z8.record(z8.string(), z8.string())).optional().default({}),
+          body: jsonSchema(z8.unknown()).optional().default({}),
+          confirm: z8.boolean()
+        }),
+        handler: async ({ body }) => {
+          const response = await axios2.request({
+            method: body.method,
+            url: `${this.endpoint}${String(body.path).startsWith("/") ? String(body.path) : `/${String(body.path)}`}`,
+            headers: body.headers,
+            data: body.body,
+            timeout: 15e3,
+            validateStatus: () => true
+          });
+          return {
+            status: response.status,
+            headers: response.headers,
+            data: response.data
+          };
+        }
       }
     ]);
   }
@@ -3062,6 +3320,47 @@ var QdrantService = class extends BaseService {
             filter: Object.keys(body.filter || {}).length ? body.filter : void 0
           })
         )
+      },
+      {
+        id: "rawApiRequest",
+        capability: "diagnostics",
+        title: "Raw API Request",
+        description: "Executa uma chamada arbitraria contra a API HTTP do Qdrant para cobrir endpoints nao catalogados.",
+        dangerous: true,
+        input: {
+          fields: [
+            {
+              name: "method",
+              label: "HTTP Method",
+              type: "select",
+              options: [
+                { label: "GET", value: "get" },
+                { label: "POST", value: "post" },
+                { label: "PUT", value: "put" },
+                { label: "DELETE", value: "delete" },
+                { label: "PATCH", value: "patch" }
+              ],
+              defaultValue: "get"
+            },
+            { name: "path", label: "API Path", type: "text", required: true, placeholder: "/collections" },
+            { name: "body", label: "Body JSON", type: "json", defaultValue: "{}" },
+            { name: "confirm", label: "Confirm", type: "boolean", required: true }
+          ]
+        },
+        schema: z9.object({
+          method: z9.enum(["get", "post", "put", "delete", "patch"]).default("get"),
+          path: z9.string().min(1),
+          body: jsonSchema(z9.unknown()).optional().default({}),
+          confirm: z9.boolean()
+        }),
+        handler: async ({ body }) => {
+          const response = await this.api.request({
+            method: body.method,
+            url: String(body.path).startsWith("/") ? String(body.path) : `/${String(body.path)}`,
+            data: body.body
+          });
+          return response.data;
+        }
       }
     ]);
   }
@@ -3256,6 +3555,46 @@ var OllamaService = class extends BaseService {
         title: "Running Models",
         description: "Lista modelos em memoria atualmente.",
         handler: async () => (await this.api.get("/api/ps")).data
+      },
+      {
+        id: "rawApiRequest",
+        capability: "diagnostics",
+        title: "Raw API Request",
+        description: "Executa uma chamada arbitraria contra a API do Ollama para cobrir endpoints adicionais.",
+        dangerous: true,
+        input: {
+          fields: [
+            {
+              name: "method",
+              label: "HTTP Method",
+              type: "select",
+              options: [
+                { label: "GET", value: "get" },
+                { label: "POST", value: "post" },
+                { label: "PUT", value: "put" },
+                { label: "DELETE", value: "delete" }
+              ],
+              defaultValue: "get"
+            },
+            { name: "path", label: "API Path", type: "text", required: true, placeholder: "/api/version" },
+            { name: "body", label: "Body JSON", type: "json", defaultValue: "{}" },
+            { name: "confirm", label: "Confirm", type: "boolean", required: true }
+          ]
+        },
+        schema: z10.object({
+          method: z10.enum(["get", "post", "put", "delete"]).default("get"),
+          path: z10.string().min(1),
+          body: jsonSchema(z10.unknown()).optional().default({}),
+          confirm: z10.boolean()
+        }),
+        handler: async ({ body }) => {
+          const response = await this.api.request({
+            method: body.method,
+            url: String(body.path).startsWith("/") ? String(body.path) : `/${String(body.path)}`,
+            data: body.body
+          });
+          return response.data;
+        }
       }
     ]);
   }
@@ -3358,6 +3697,52 @@ var WhisperService = class extends BaseService {
           confirm: z11.boolean()
         }),
         handler: async ({ body, files }) => this.submitAudio("translate", body, files.audio_file?.[0])
+      },
+      {
+        id: "rawApiRequest",
+        capability: "diagnostics",
+        title: "Raw API Request",
+        description: "Executa uma chamada arbitraria na API HTTP do Whisper para cobrir rotas nao modeladas.",
+        dangerous: true,
+        input: {
+          fields: [
+            {
+              name: "method",
+              label: "HTTP Method",
+              type: "select",
+              options: [
+                { label: "GET", value: "get" },
+                { label: "POST", value: "post" }
+              ],
+              defaultValue: "get"
+            },
+            { name: "path", label: "API Path", type: "text", required: true, placeholder: "/health" },
+            { name: "body", label: "Body JSON", type: "json", defaultValue: "{}" },
+            { name: "confirm", label: "Confirm", type: "boolean", required: true }
+          ]
+        },
+        schema: z11.object({
+          method: z11.enum(["get", "post"]).default("get"),
+          path: z11.string().min(1),
+          body: z11.preprocess((value) => {
+            if (typeof value !== "string") return value;
+            if (!value.trim()) return {};
+            try {
+              return JSON.parse(value);
+            } catch {
+              return value;
+            }
+          }, z11.unknown()).optional().default({}),
+          confirm: z11.boolean()
+        }),
+        handler: async ({ body }) => {
+          const response = await this.api.request({
+            method: body.method,
+            url: String(body.path).startsWith("/") ? String(body.path) : `/${String(body.path)}`,
+            data: body.body
+          });
+          return response.data;
+        }
       }
     ]);
   }
@@ -3521,6 +3906,60 @@ var TTSService = class extends BaseService {
             `speech.${body.response_format}`,
             "audio"
           );
+        }
+      },
+      {
+        id: "rawApiRequest",
+        capability: "diagnostics",
+        title: "Raw API Request",
+        description: "Executa uma chamada arbitraria contra a API do TTS, incluindo respostas binarias quando necessario.",
+        dangerous: true,
+        input: {
+          fields: [
+            {
+              name: "method",
+              label: "HTTP Method",
+              type: "select",
+              options: [
+                { label: "GET", value: "get" },
+                { label: "POST", value: "post" }
+              ],
+              defaultValue: "get"
+            },
+            { name: "path", label: "API Path", type: "text", required: true, placeholder: "/v1/models" },
+            { name: "body", label: "Body JSON", type: "json", defaultValue: "{}" },
+            { name: "useAuth", label: "Use Bearer Auth", type: "boolean", defaultValue: true },
+            { name: "expectBinary", label: "Expect Binary", type: "boolean", defaultValue: false },
+            { name: "confirm", label: "Confirm", type: "boolean", required: true }
+          ]
+        },
+        schema: z12.object({
+          method: z12.enum(["get", "post"]).default("get"),
+          path: z12.string().min(1),
+          body: jsonSchema(z12.unknown()).optional().default({}),
+          useAuth: z12.boolean().optional().default(true),
+          expectBinary: z12.boolean().optional().default(false),
+          confirm: z12.boolean()
+        }),
+        handler: async ({ body }) => {
+          const response = await this.api.request({
+            method: body.method,
+            url: String(body.path).startsWith("/") ? String(body.path) : `/${String(body.path)}`,
+            data: body.body,
+            responseType: body.expectBinary ? "arraybuffer" : "json",
+            headers: body.useAuth ? { Authorization: `Bearer ${this.apiKey}` } : void 0
+          });
+          if (body.expectBinary) {
+            const path2 = String(body.path);
+            const extension = path2.includes("audio") ? "mp3" : "bin";
+            return this.binary(
+              Buffer.from(response.data),
+              response.headers["content-type"] || "application/octet-stream",
+              `tts-response.${extension}`,
+              response.headers["content-type"]?.startsWith("audio/") ? "audio" : "binary"
+            );
+          }
+          return response.data;
         }
       }
     ]);

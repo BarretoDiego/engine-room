@@ -182,6 +182,46 @@ export class OllamaService extends BaseService {
         description: 'Lista modelos em memoria atualmente.',
         handler: async () => (await this.api.get('/api/ps')).data,
       },
+      {
+        id: 'rawApiRequest',
+        capability: 'diagnostics',
+        title: 'Raw API Request',
+        description: 'Executa uma chamada arbitraria contra a API do Ollama para cobrir endpoints adicionais.',
+        dangerous: true,
+        input: {
+          fields: [
+            {
+              name: 'method',
+              label: 'HTTP Method',
+              type: 'select',
+              options: [
+                { label: 'GET', value: 'get' },
+                { label: 'POST', value: 'post' },
+                { label: 'PUT', value: 'put' },
+                { label: 'DELETE', value: 'delete' },
+              ],
+              defaultValue: 'get',
+            },
+            { name: 'path', label: 'API Path', type: 'text', required: true, placeholder: '/api/version' },
+            { name: 'body', label: 'Body JSON', type: 'json', defaultValue: '{}' },
+            { name: 'confirm', label: 'Confirm', type: 'boolean', required: true },
+          ],
+        },
+        schema: z.object({
+          method: z.enum(['get', 'post', 'put', 'delete']).default('get'),
+          path: z.string().min(1),
+          body: jsonSchema(z.unknown()).optional().default({}),
+          confirm: z.boolean(),
+        }),
+        handler: async ({ body }) => {
+          const response = await this.api.request({
+            method: body.method as 'get' | 'post' | 'put' | 'delete',
+            url: String(body.path).startsWith('/') ? String(body.path) : `/${String(body.path)}`,
+            data: body.body,
+          });
+          return response.data;
+        },
+      },
     ]);
   }
 

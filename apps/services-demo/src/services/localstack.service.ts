@@ -940,6 +940,55 @@ export class LocalstackService extends BaseService {
             })
           ),
       },
+      {
+        id: 'rawHttpRequest',
+        capability: 'diagnostics',
+        title: 'Raw LocalStack HTTP Request',
+        description: 'Executa uma chamada HTTP arbitraria no endpoint do LocalStack para cobrir rotas nao modeladas no toolkit curado.',
+        dangerous: true,
+        input: {
+          fields: [
+            {
+              name: 'method',
+              label: 'HTTP Method',
+              type: 'select',
+              options: [
+                { label: 'GET', value: 'get' },
+                { label: 'POST', value: 'post' },
+                { label: 'PUT', value: 'put' },
+                { label: 'DELETE', value: 'delete' },
+              ],
+              defaultValue: 'get',
+            },
+            { name: 'path', label: 'Path', type: 'text', required: true, placeholder: '/_localstack/health' },
+            { name: 'headers', label: 'Headers JSON', type: 'json', defaultValue: '{}' },
+            { name: 'body', label: 'Body JSON/Text', type: 'json', defaultValue: '{}' },
+            { name: 'confirm', label: 'Confirm', type: 'boolean', required: true },
+          ],
+        },
+        schema: z.object({
+          method: z.enum(['get', 'post', 'put', 'delete']).default('get'),
+          path: z.string().min(1),
+          headers: jsonSchema(z.record(z.string(), z.string())).optional().default({}),
+          body: jsonSchema(z.unknown()).optional().default({}),
+          confirm: z.boolean(),
+        }),
+        handler: async ({ body }) => {
+          const response = await axios.request({
+            method: body.method as 'get' | 'post' | 'put' | 'delete',
+            url: `${this.endpoint}${String(body.path).startsWith('/') ? String(body.path) : `/${String(body.path)}`}`,
+            headers: body.headers as Record<string, string>,
+            data: body.body,
+            timeout: 15000,
+            validateStatus: () => true,
+          });
+          return {
+            status: response.status,
+            headers: response.headers,
+            data: response.data,
+          };
+        },
+      },
     ]);
   }
 

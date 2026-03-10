@@ -2,6 +2,7 @@ import { Client as MinioClient } from 'minio';
 import { z } from 'zod';
 import { BaseService, ServiceInvocationError } from './base.service.js';
 import { ServiceStatus } from '../types/index.js';
+import { jsonSchema } from '../utils/schema.js';
 
 async function streamToBuffer(stream: NodeJS.ReadableStream): Promise<Buffer> {
   const chunks: Buffer[] = [];
@@ -264,6 +265,119 @@ export class MinioService extends BaseService {
         handler: async ({ body }) => {
           await this.client.setBucketPolicy(body.bucket as string, JSON.stringify(body.policy));
           return { ok: true, bucket: body.bucket };
+        },
+      },
+      {
+        id: 'presignedGetObject',
+        capability: 'storage',
+        title: 'Presigned Get URL',
+        description: 'Gera uma URL assinada para download de objeto.',
+        input: {
+          fields: [
+            { name: 'bucket', label: 'Bucket', type: 'text', required: true },
+            { name: 'key', label: 'Object Key', type: 'text', required: true },
+            { name: 'expirySeconds', label: 'Expiry Seconds', type: 'number', defaultValue: 3600 },
+          ],
+        },
+        schema: z.object({
+          bucket: z.string().min(3),
+          key: z.string().min(1),
+          expirySeconds: z.preprocess((value) => Number(value || 3600), z.number().min(1).max(604800)).optional().default(3600),
+        }),
+        handler: async ({ body }) => ({
+          bucket: body.bucket,
+          key: body.key,
+          url: await this.client.presignedGetObject(
+            body.bucket as string,
+            body.key as string,
+            body.expirySeconds as number
+          ),
+        }),
+      },
+      {
+        id: 'presignedPutObject',
+        capability: 'storage',
+        title: 'Presigned Put URL',
+        description: 'Gera uma URL assinada para upload direto de objeto.',
+        dangerous: true,
+        input: {
+          fields: [
+            { name: 'bucket', label: 'Bucket', type: 'text', required: true },
+            { name: 'key', label: 'Object Key', type: 'text', required: true },
+            { name: 'expirySeconds', label: 'Expiry Seconds', type: 'number', defaultValue: 3600 },
+            { name: 'confirm', label: 'Confirm', type: 'boolean', required: true },
+          ],
+        },
+        schema: z.object({
+          bucket: z.string().min(3),
+          key: z.string().min(1),
+          expirySeconds: z.preprocess((value) => Number(value || 3600), z.number().min(1).max(604800)).optional().default(3600),
+          confirm: z.boolean(),
+        }),
+        handler: async ({ body }) => ({
+          bucket: body.bucket,
+          key: body.key,
+          url: await this.client.presignedPutObject(
+            body.bucket as string,
+            body.key as string,
+            body.expirySeconds as number
+          ),
+        }),
+      },
+      {
+        id: 'clientMethod',
+        capability: 'storage',
+        title: 'Native Client Method',
+        description: 'Executa um metodo nativo do client MinIO para cobrir funcionalidades fora do catalogo curado.',
+        dangerous: true,
+        responseKind: 'json',
+        input: {
+          contentType: 'multipart',
+          fields: [
+            { name: 'method', label: 'Client Method', type: 'text', required: true, placeholder: 'bucketExists' },
+            {
+              name: 'args',
+              label: 'Args JSON',
+              type: 'json',
+              required: true,
+              placeholder: '["bucket-name"]'
+            },
+            { name: 'file', label: 'Optional File', type: 'file', accept: '*/*' },
+            { name: 'confirm', label: 'Confirm', type: 'boolean', required: true },
+          ],
+        },
+        schema: z.object({
+          method: z.string().min(1),
+          args: jsonSchema(z.array(z.unknown())),
+          confirm: z.boolean(),
+        }),
+        handler: async ({ body, files }) => {
+          const methodName = body.method as string;
+          const fn = (this.client as unknown as Record<string, unknown>)[methodName];
+          if (typeof fn !== 'function') {
+            throw new ServiceInvocationError('validation_error', `Unknown MinIO client method '${methodName}'`, 400);
+          }
+
+          const file = files.file?.[0];
+          const args = (body.args as unknown[]).map((arg) => {
+            if (arg === '__file_buffer__') return file?.buffer;
+            if (arg === '__file_size__') return file?.size;
+            if (arg === '__file_name__') return file?.originalname;
+            if (arg === '__file_mime__') return file?.mimetype;
+            return arg;
+          });
+
+          const result = await (fn as (...args: unknown[]) => Promise<unknown>).apply(this.client, args);
+
+          if (result && typeof result === 'object' && 'on' in result && typeof result.on === 'function') {
+            return this.binary(await streamToBuffer(result as NodeJS.ReadableStream), 'application/octet-stream');
+          }
+
+          return {
+            method: methodName,
+            args,
+            result,
+          };
         },
       },
     ]);

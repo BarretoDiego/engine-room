@@ -336,6 +336,42 @@ export class RabbitMQService extends BaseService {
           return { ok: true };
         },
       },
+      {
+        id: 'rawApiRequest',
+        capability: 'diagnostics',
+        title: 'Raw Management API Request',
+        description: 'Executa uma chamada arbitraria contra a RabbitMQ Management API para cobrir endpoints nao mapeados.',
+        dangerous: true,
+        input: {
+          fields: [
+            {
+              name: 'method',
+              label: 'HTTP Method',
+              type: 'select',
+              options: [
+                { label: 'GET', value: 'get' },
+                { label: 'POST', value: 'post' },
+                { label: 'PUT', value: 'put' },
+                { label: 'DELETE', value: 'delete' },
+              ],
+              defaultValue: 'get',
+            },
+            { name: 'path', label: 'API Path', type: 'text', required: true, placeholder: '/connections' },
+            { name: 'body', label: 'Body JSON', type: 'json', defaultValue: '{}' },
+            { name: 'confirm', label: 'Confirm', type: 'boolean', required: true },
+          ],
+        },
+        schema: z.object({
+          method: z.enum(['get', 'post', 'put', 'delete']).default('get'),
+          path: z.string().min(1),
+          body: jsonSchema(z.unknown()).optional().default({}),
+          confirm: z.boolean(),
+        }),
+        handler: async ({ body }) => {
+          const path = String(body.path).startsWith('/') ? String(body.path) : `/${String(body.path)}`;
+          return this.request(body.method as 'get' | 'post' | 'put' | 'delete', path, body.body);
+        },
+      },
     ]);
   }
 
