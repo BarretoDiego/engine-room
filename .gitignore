@@ -66,3 +66,7 @@ Thumbs.db
 
 
 node_modules
+
+# OpenClaw secrets
+/openclaw/configs/.env
+/openclaw/configs/openclaw.json
