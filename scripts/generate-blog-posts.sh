@@ -102,5 +102,25 @@ QUALIDADE E CONSISTÊNCIA
 
 # Commit and push
 git add .
-git commit -m "chore: auto-generate daily blog posts" || echo "No changes to commit"
-git push origin main || echo "Failed to push"
+if git commit -m "chore: auto-generate daily blog posts"; then
+  # List the newly created files
+  NEW_POSTS=$(git diff --name-only HEAD~1 HEAD | grep -E "blog.*\.mdx$" || true)
+  if [ -n "$NEW_POSTS" ]; then
+    echo ""
+    echo "=== RESUMO DA EXECUÇÃO ==="
+    echo "✅ Posts gerados e commitados com sucesso!"
+    echo ""
+    echo "Títulos dos posts criados:"
+    echo "$NEW_POSTS" | while read -r file; do
+      if [ -f "$file" ]; then
+        TITLE=$(grep "^title:" "$file" | head -1 | sed 's/^title: *//;s/"//g')
+        echo "  - $TITLE"
+      fi
+    done
+    echo ""
+    echo "📝 Total de posts: $(echo "$NEW_POSTS" | wc -l)"
+  fi
+  git push origin main && echo "✅ Push realizado com sucesso!" || echo "❌ Falha no push"
+else
+  echo "ℹ️ Nenhuma alteração para commitar"
+fi
