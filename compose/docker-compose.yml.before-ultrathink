@@ -1,0 +1,387 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: postgres
+    restart: unless-stopped
+    env_file:
+    - /srv/homelab/env/.env
+    volumes:
+    - /srv/homelab/data/postgres:/var/lib/postgresql/data
+    ports:
+    - 127.0.0.1:5432:5432
+    networks:
+      homelab:
+        aliases:
+        - postgres.homelab.internal
+  mysql:
+    image: mysql:8.0
+    container_name: mysql
+    restart: unless-stopped
+    env_file:
+    - /srv/homelab/env/.env
+    command: --default-authentication-plugin=mysql_native_password
+    volumes:
+    - /srv/homelab/data/mysql:/var/lib/mysql
+    - /srv/homelab/init/mysql:/docker-entrypoint-initdb.d
+    ports:
+    - 127.0.0.1:3306:3306
+    networks:
+      homelab:
+        aliases:
+        - mysql.homelab.internal
+  mongo:
+    image: mongo:8
+    container_name: mongo
+    restart: unless-stopped
+    env_file:
+    - /srv/homelab/env/.env
+    volumes:
+    - /srv/homelab/data/mongo:/data/db
+    - /srv/homelab/init/mongo:/docker-entrypoint-initdb.d
+    ports:
+    - 127.0.0.1:27017:27017
+    networks:
+      homelab:
+        aliases:
+        - mongo.homelab.internal
+  mongo-express:
+    image: mongo-express:latest
+    container_name: mongo-express
+    restart: unless-stopped
+    depends_on:
+    - mongo
+    env_file:
+    - /srv/homelab/env/.env
+    ports:
+    - 127.0.0.1:8081:8081
+    networks:
+    - homelab
+  redis:
+    image: redis:7
+    container_name: redis
+    restart: unless-stopped
+    env_file:
+    - /srv/homelab/env/.env
+    command: 'sh -c ''exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"''
+
+      '
+    volumes:
+    - /srv/homelab/data/redis:/data
+    ports:
+    - 127.0.0.1:6379:6379
+    networks:
+      homelab:
+        aliases:
+        - redis.homelab.internal
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: rabbitmq
+    restart: unless-stopped
+    env_file:
+    - /srv/homelab/env/.env
+    volumes:
+    - /srv/homelab/data/rabbitmq:/var/lib/rabbitmq
+    ports:
+    - 127.0.0.1:5672:5672
+    - 127.0.0.1:15672:15672
+    networks:
+      homelab:
+        aliases:
+        - rabbitmq-amqp.homelab.internal
+  localstack:
+    image: localstack/localstack:latest
+    container_name: localstack
+    restart: unless-stopped
+    env_file:
+    - /srv/homelab/env/.env
+    environment:
+      SERVICES: s3,sqs,sns,lambda,dynamodb,apigateway,cloudwatch,sts,iam
+      DEBUG: 0
+      PERSISTENCE: 1
+    volumes:
+    - /srv/homelab/data/localstack:/var/lib/localstack
+    - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+    - 127.0.0.1:4566:4566
+    networks:
+      homelab:
+        aliases:
+        - localstack.homelab.internal
+  localstack-admin:
+    build:
+      context: /srv/homelab/apps/localstack-admin
+    container_name: localstack-admin
+    restart: unless-stopped
+    depends_on:
+    - localstack
+    env_file:
+    - /srv/homelab/env/.env
+    environment:
+      LOCALSTACK_ENDPOINT: http://localstack:4566
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/_admin/healthz').read()
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    ports:
+    - 127.0.0.1:4567:8080
+    networks:
+    - homelab
+  minio:
+    image: quay.io/minio/minio:latest
+    container_name: minio
+    restart: unless-stopped
+    env_file:
+    - /srv/homelab/env/.env
+    command: server /data --console-address ":9001"
+    volumes:
+    - /srv/homelab/data/minio:/data
+    ports:
+    - 127.0.0.1:9000:9000
+    - 127.0.0.1:9001:9001
+    networks:
+      homelab:
+        aliases:
+        - minio.homelab.internal
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: pgadmin
+    restart: unless-stopped
+    env_file:
+    - /srv/homelab/env/.env
+    volumes:
+    - /srv/homelab/data/pgadmin-runtime:/var/lib/pgadmin
+    ports:
+    - 127.0.0.1:8080:80
+    networks:
+    - homelab
+  redisinsight:
+    image: redis/redisinsight:latest
+    container_name: redisinsight
+    restart: unless-stopped
+    volumes:
+    - /srv/homelab/data/redisinsight-runtime:/data
+    ports:
+    - 127.0.0.1:5540:5540
+    networks:
+    - homelab
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:stable
+    container_name: n8n
+    restart: unless-stopped
+    env_file:
+    - /srv/homelab/env/.env
+    volumes:
+    - /srv/homelab/data/n8n:/home/node/.n8n
+    ports:
+    - 127.0.0.1:5678:5678
+    networks:
+    - homelab
+  host-terminal:
+    build:
+      context: /srv/homelab/apps/host-terminal
+    image: homelab/host-terminal:20260307
+    container_name: host-terminal
+    restart: unless-stopped
+    command:
+    - --ssh-host
+    - host.docker.internal
+    - --ssh-port
+    - '22'
+    - --host
+    - 0.0.0.0
+    - --port
+    - '3000'
+    - --base
+    - /
+    - --title
+    - Homelab Terminal
+    healthcheck:
+      test:
+      - CMD
+      - node
+      - -e
+      - 'require(''http'').get(''http://127.0.0.1:3000/'', (res) => process.exit(res.statusCode
+        === 200 ? 0 : 1)).on(''error'', () => process.exit(1))'
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    extra_hosts:
+    - host.docker.internal:host-gateway
+    ports:
+    - 127.0.0.1:3009:3000
+    networks:
+    - homelab
+  code-server:
+    build:
+      context: /srv/homelab/apps/code-server
+    image: homelab/code-server:20260315
+    container_name: code-server
+    restart: unless-stopped
+    env_file:
+    - /srv/homelab/env/.env
+    environment:
+    - PASSWORD=${VSCODE_PASSWORD}
+    - VSCODE_PROXY_DOMAIN=code.homelab.example.com
+    volumes:
+    - /srv/homelab/data/code-server-data:/home/coder/.local/share/code-server
+    - /srv/homelab/data/code-server-extensions:/home/coder/.local/share/code-server/extensions
+    - /srv/homelab/workspaces:/home/coder/project
+    healthcheck:
+      test:
+      - CMD
+      - curl
+      - -f
+      - http://localhost:8080/health
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    ports:
+    - 127.0.0.1:8443:8080
+    networks:
+    - homelab
+  guacd:
+    image: guacamole/guacd:latest
+    container_name: guacd
+    restart: unless-stopped
+    extra_hosts:
+    - host.docker.internal:host-gateway
+    networks:
+    - homelab
+  guacamole:
+    image: guacamole/guacamole:latest
+    container_name: guacamole
+    restart: unless-stopped
+    depends_on:
+    - postgres
+    - guacd
+    env_file:
+    - /srv/homelab/env/.env.guacamole
+    environment:
+      GUACD_HOSTNAME: guacd
+      GUACD_PORT: 4822
+      WEBAPP_CONTEXT: ROOT
+    ports:
+    - 127.0.0.1:3011:8080
+    networks:
+    - homelab
+  homelab-dashboard:
+    image: ghcr.io/homarr-labs/homarr:latest
+    container_name: homelab-dashboard
+    restart: unless-stopped
+    environment:
+      SECRET_ENCRYPTION_KEY: c84ae3834b5f2ee9f1ff4fa929cb0afa9432e5777524cbb8b9d4b778cb853412
+    volumes:
+    - /srv/homelab/data/homarr:/appdata
+    ports:
+    - 127.0.0.1:3010:7575
+    networks:
+    - homelab
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: portainer
+    restart: unless-stopped
+    command: -H unix:///var/run/docker.sock
+    volumes:
+    - /var/run/docker.sock:/var/run/docker.sock
+    - /srv/homelab/data/portainer:/data
+    ports:
+    - 127.0.0.1:9443:9443
+    networks:
+    - homelab
+  services-demo:
+    build:
+      context: /srv/homelab/apps/services-demo
+    container_name: services-demo
+    restart: unless-stopped
+    env_file:
+    - /srv/homelab/env/.env.services-demo
+    environment:
+    - NODE_ENV=production
+    - PORT=3000
+    depends_on:
+    - postgres
+    - mysql
+    - mongo
+    - redis
+    - rabbitmq
+    - minio
+    - localstack
+    healthcheck:
+      test:
+      - CMD
+      - wget
+      - --no-verbose
+      - --tries=1
+      - --spider
+      - http://127.0.0.1:3000/health
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    ports:
+    - 127.0.0.1:3020:3000
+    networks:
+    - homelab
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    restart: unless-stopped
+    command: tunnel --config /etc/cloudflared/config.yml run
+    depends_on:
+    - portainer
+    - pgadmin
+    - mongo-express
+    - minio
+    - rabbitmq
+    - redisinsight
+    - n8n
+    - localstack
+    - localstack-admin
+    - host-terminal
+    - guacamole
+    - homelab-dashboard
+    - code-server
+    - services-demo
+    volumes:
+    - /srv/homelab/cloudflared:/etc/cloudflared
+    extra_hosts:
+    - host.docker.internal:host-gateway
+    - code-server:172.18.0.21
+    - filebrowser:172.18.0.17
+    - portainer:172.18.0.34
+    - homelab-dashboard:172.18.0.35
+    - open-webui:172.18.0.8
+    - grafana:172.18.0.37
+    - n8n:172.18.0.32
+    - pgadmin:172.18.0.38
+    - redisinsight:172.18.0.24
+    - rabbitmq:172.18.0.29
+    - minio:172.18.0.2
+    - mongo-express:172.18.0.12
+    - adminer:172.18.0.30
+    - hedgedoc:172.18.0.25
+    - comfyui:172.18.0.39
+    - whisper-asr:172.18.0.22
+    - openai-edge-tts:172.18.0.31
+    - guacamole:172.18.0.27
+    - host-terminal:172.18.0.11
+    - services-demo:172.18.0.7
+    - localstack:172.18.0.33
+    - localstack-admin:172.18.0.13
+    - convex-dashboard:172.18.0.23
+    - convex-backend:172.18.0.15
+    - ferretdb-express:172.18.0.10
+    networks:
+    - homelab
+networks:
+  homelab:
+    name: homelab
+    driver: bridge
