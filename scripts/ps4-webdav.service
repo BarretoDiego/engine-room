@@ -1,0 +1,13 @@
+[Unit]
+Description=PS4-Diego GoldHEN FTP to WebDAV bridge (rclone)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/rclone serve webdav ps4:/ --addr 127.0.0.1:8465 --vfs-cache-mode writes --dir-cache-time 10s --no-modtime
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

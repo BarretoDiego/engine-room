@@ -1,0 +1,14 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools">
+  <!-- Special "Usage access" permission: granted by the user in Settings, required by
+       StorageStatsManager.queryStatsForPackage (other apps) and UsageStatsManager. -->
+  <uses-permission
+    android:name="android.permission.PACKAGE_USAGE_STATS"
+    tools:ignore="ProtectedPermissions" />
+  <!-- Personal sideloaded app: list every installed package for the storage analysis. -->
+  <uses-permission
+    android:name="android.permission.QUERY_ALL_PACKAGES"
+    tools:ignore="QueryAllPackagesPermission" />
+  <!-- Lets ACTION_DELETE show the system uninstall dialog. -->
+  <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+</manifest>

@@ -1,0 +1,6 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": ["com.diego.homelab.inspector.S24InspectorModule"]
+  }
+}

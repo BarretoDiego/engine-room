@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.diego.homelab'
+version = '1.0.0'
+
+android {
+  namespace "com.diego.homelab.inspector"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}

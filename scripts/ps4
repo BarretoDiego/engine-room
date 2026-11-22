@@ -1,0 +1,935 @@
+#!/usr/bin/env python3
+"""
+ps4 — CLI unificado para o PS4-Diego (GoldHEN FTP, BinLoader, Klog, DDP e WebDAV Tailscale).
+Python 3 puro, zero dependências externas.
+"""
+
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import ftplib
+import os
+import posixpath
+import shlex
+import socket
+import subprocess
+import sys
+import time
+from typing import Callable, Iterable, List, Optional, Tuple
+
+try:
+    import readline
+except ImportError:
+    readline = None  # type: ignore[assignment]
+
+
+DEFAULT_HOST = os.environ.get("PS4_HOST", "192.168.1.92")
+DEFAULT_FTP_PORT = int(os.environ.get("PS4_FTP_PORT", "2121"))
+DEFAULT_BINLOADER_PORT = int(os.environ.get("PS4_BINLOADER_PORT", "9090"))
+DEFAULT_KLOG_PORT = int(os.environ.get("PS4_KLOG_PORT", "3232"))
+DEFAULT_REMOTEPLAY_PORT = int(os.environ.get("PS4_REMOTEPLAY_PORT", "9295"))
+DEFAULT_DDP_PORT = int(os.environ.get("PS4_DDP_PORT", "987"))
+DEFAULT_WEBDAV_URL = os.environ.get(
+    "PS4_WEBDAV_URL", "https://homelab.sua-tailnet.ts.net:8465"
+)
+HISTORY_PATH = os.path.expanduser("~/.ps4_history")
+
+
+def human_size(num_bytes: int) -> str:
+    size = float(num_bytes)
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if size < 1024.0 or unit == "TB":
+            if unit == "B":
+                return f"{int(size)} B"
+            return f"{size:.1f} {unit}"
+        size /= 1024.0
+    return f"{num_bytes} B"
+
+
+def format_firmware(raw: str) -> str:
+    s = raw.strip()
+    if len(s) >= 4 and s[:4].isdigit():
+        major = int(s[:2])
+        minor = s[2:4]
+        return f"{major}.{minor} ({s})"
+    return s
+
+
+def query_ddp(host: str, port: int = DEFAULT_DDP_PORT, timeout: float = 2.0) -> dict:
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.settimeout(timeout)
+    payload = b"SRCH * HTTP/1.1\ndevice-discovery-protocol-version:00020020\n"
+    try:
+        sock.sendto(payload, (host, port))
+        data, _ = sock.recvfrom(4096)
+    except OSError as exc:
+        return {"ok": False, "error": str(exc)}
+    finally:
+        sock.close()
+
+    text = data.decode("utf-8", errors="replace")
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    result: dict = {"ok": True, "raw_status": lines[0] if lines else "", "headers": {}}
+    if lines:
+        parts = lines[0].split(" ", 2)
+        if len(parts) >= 2:
+            result["status_code"] = parts[1]
+        if len(parts) >= 3:
+            result["status_text"] = parts[2]
+    for line in lines[1:]:
+        if ":" in line:
+            k, v = line.split(":", 1)
+            result["headers"][k.strip().lower()] = v.strip()
+    return result
+
+
+def probe_tcp(host: str, port: int, timeout: float = 1.5) -> Tuple[bool, Optional[float]]:
+    start = time.monotonic()
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.settimeout(timeout)
+    try:
+        sock.connect((host, port))
+        latency_ms = (time.monotonic() - start) * 1000.0
+        return True, latency_ms
+    except OSError:
+        return False, None
+    finally:
+        sock.close()
+
+
+def parse_list_line(line: str) -> Optional[dict]:
+    # Typical GoldHEN FTP LIST line:
+    # drwxrwxrwx 9 0 0 512 Oct 19 2026 plugins
+    # -rw-rw-rw- 1 0 0 1127 Oct 19 2026 config.ini
+    parts = line.split(None, 8)
+    if len(parts) < 9:
+        return None
+    perms, links, owner, group, size_str, mon, day, time_or_year, name = parts
+    try:
+        size = int(size_str)
+    except ValueError:
+        size = 0
+    return {
+        "perms": perms,
+        "is_dir": perms.startswith("d"),
+        "is_link": perms.startswith("l"),
+        "links": links,
+        "owner": owner,
+        "group": group,
+        "size": size,
+        "date": f"{mon} {day} {time_or_year}",
+        "name": name,
+        "raw": line,
+    }
+
+
+class PS4FTP:
+    """Conexão FTP resiliente com reconexão automática para o GoldHEN FTP."""
+
+    def __init__(self, host: str, port: int = DEFAULT_FTP_PORT, timeout: float = 15.0):
+        self.host = host
+        self.port = port
+        self.timeout = timeout
+        self.cwd = "/"
+        self._ftp: Optional[ftplib.FTP] = None
+
+    def connect(self) -> ftplib.FTP:
+        if self._ftp is not None:
+            return self._ftp
+        ftp = ftplib.FTP()
+        ftp.connect(self.host, self.port, timeout=self.timeout)
+        ftp.login("anonymous", "anonymous")
+        ftp.set_pasv(True)
+        if self.cwd and self.cwd != "/":
+            try:
+                ftp.cwd(self.cwd)
+            except ftplib.all_errors:
+                self.cwd = "/"
+        self._ftp = ftp
+        return ftp
+
+    def close(self) -> None:
+        if self._ftp is not None:
+            try:
+                self._ftp.quit()
+            except Exception:
+                try:
+                    self._ftp.close()
+                except Exception:
+                    pass
+            self._ftp = None
+
+    def _run(self, fn: Callable[[ftplib.FTP], object]):
+        for attempt in range(2):
+            ftp = self.connect()
+            try:
+                return fn(ftp)
+            except (EOFError, BrokenPipeError, ConnectionResetError, TimeoutError, OSError):
+                self.close()
+                if attempt == 1:
+                    raise
+            except ftplib.error_temp:
+                self.close()
+                if attempt == 1:
+                    raise
+
+    def resolve(self, path: Optional[str]) -> str:
+        if not path:
+            return self.cwd
+        if path == "~":
+            return "/data/GoldHEN"
+        if path.startswith("~/"):
+            return posixpath.normpath(posixpath.join("/data/GoldHEN", path[2:]))
+        if path.startswith("/"):
+            return posixpath.normpath(path)
+        return posixpath.normpath(posixpath.join(self.cwd, path))
+
+    def list_raw(self, path: Optional[str] = None) -> List[str]:
+        target = self.resolve(path)
+        def _op(ftp: ftplib.FTP) -> List[str]:
+            lines: List[str] = []
+            ftp.dir(target, lines.append)
+            return lines
+        return self._run(_op)  # type: ignore[return-value]
+
+    def list_entries(self, path: Optional[str] = None) -> List[dict]:
+        entries = []
+        for line in self.list_raw(path):
+            parsed = parse_list_line(line)
+            if parsed is not None:
+                entries.append(parsed)
+        return entries
+
+    def chdir(self, path: str) -> str:
+        target = self.resolve(path)
+        def _op(ftp: ftplib.FTP) -> str:
+            ftp.cwd(target)
+            return ftp.pwd()
+        new_cwd = self._run(_op)
+        self.cwd = posixpath.normpath(str(new_cwd or target))
+        return self.cwd
+
+    def retr_bytes(self, path: str) -> bytes:
+        target = self.resolve(path)
+        def _op(ftp: ftplib.FTP) -> bytes:
+            chunks: List[bytes] = []
+            ftp.retrbinary(f"RETR {target}", chunks.append)
+            return b"".join(chunks)
+        return self._run(_op)  # type: ignore[return-value]
+
+    def retr_stream(self, path: str, callback: Callable[[bytes], None]) -> None:
+        target = self.resolve(path)
+        def _op(ftp: ftplib.FTP) -> None:
+            ftp.retrbinary(f"RETR {target}", callback)
+        self._run(_op)
+
+    def get_file(self, remote: str, local: Optional[str] = None) -> Tuple[str, int]:
+        remote_path = self.resolve(remote)
+        if not local:
+            local_path = os.path.basename(remote_path.rstrip("/")) or "download"
+        elif os.path.isdir(local):
+            local_path = os.path.join(local, os.path.basename(remote_path.rstrip("/")))
+        else:
+            local_path = local
+
+        total = 0
+        with open(local_path, "wb") as fh:
+            def _write(chunk: bytes) -> None:
+                nonlocal total
+                fh.write(chunk)
+                total += len(chunk)
+            self.retr_stream(remote_path, _write)
+        return local_path, total
+
+    def put_file(self, local: str, remote: Optional[str] = None) -> Tuple[str, int]:
+        if not os.path.isfile(local):
+            raise FileNotFoundError(f"Arquivo local não encontrado: {local}")
+        if not remote:
+            remote_path = self.resolve(os.path.basename(local))
+        else:
+            remote_path = self.resolve(remote)
+            if remote.endswith("/"):
+                remote_path = posixpath.join(remote_path, os.path.basename(local))
+
+        size = os.path.getsize(local)
+        def _op(ftp: ftplib.FTP) -> None:
+            with open(local, "rb") as fh:
+                ftp.storbinary(f"STOR {remote_path}", fh)
+        self._run(_op)
+        return remote_path, size
+
+    def size(self, path: str) -> Optional[int]:
+        target = self.resolve(path)
+        def _op(ftp: ftplib.FTP) -> Optional[int]:
+            try:
+                ftp.voidcmd("TYPE I")
+                return ftp.size(target)
+            except ftplib.all_errors:
+                return None
+        sz = self._run(_op)
+        if sz is not None:
+            return int(sz)  # type: ignore[arg-type]
+        # Fallback: inspect parent directory listing
+        parent = posixpath.dirname(target)
+        base = posixpath.basename(target)
+        try:
+            for item in self.list_entries(parent):
+                if item["name"] == base:
+                    return int(item["size"])
+        except Exception:
+            pass
+        return None
+
+    def stat(self, path: str) -> Optional[dict]:
+        target = self.resolve(path)
+        parent = posixpath.dirname(target)
+        base = posixpath.basename(target)
+        if target == "/":
+            return {
+                "path": "/",
+                "name": "/",
+                "perms": "drwxrwxrwx",
+                "is_dir": True,
+                "size": 0,
+                "date": "-",
+            }
+        try:
+            for item in self.list_entries(parent):
+                if item["name"] == base:
+                    item["path"] = target
+                    return item
+        except Exception:
+            pass
+        sz = self.size(target)
+        if sz is not None:
+            return {
+                "path": target,
+                "name": base,
+                "perms": "-",
+                "is_dir": False,
+                "size": sz,
+                "date": "-",
+            }
+        return None
+
+    def mkdir(self, path: str) -> str:
+        target = self.resolve(path)
+        def _op(ftp: ftplib.FTP) -> None:
+            ftp.mkd(target)
+        self._run(_op)
+        return target
+
+    def rm(self, path: str) -> str:
+        target = self.resolve(path)
+        def _op(ftp: ftplib.FTP) -> None:
+            ftp.delete(target)
+        self._run(_op)
+        return target
+
+    def rmdir(self, path: str) -> str:
+        target = self.resolve(path)
+        def _op(ftp: ftplib.FTP) -> None:
+            ftp.rmd(target)
+        self._run(_op)
+        return target
+
+    def mv(self, src: str, dst: str) -> Tuple[str, str]:
+        src_path = self.resolve(src)
+        dst_path = self.resolve(dst)
+        def _op(ftp: ftplib.FTP) -> None:
+            ftp.rename(src_path, dst_path)
+        self._run(_op)
+        return src_path, dst_path
+
+
+def cmd_status(host: str) -> int:
+    ddp = query_ddp(host)
+    ports = [
+        (DEFAULT_FTP_PORT, "GoldHEN FTP"),
+        (DEFAULT_BINLOADER_PORT, "GoldHEN BinLoader"),
+        (DEFAULT_KLOG_PORT, "GoldHEN Klog"),
+        (DEFAULT_REMOTEPLAY_PORT, "Remote Play"),
+    ]
+    probe_results = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(ports)) as pool:
+        futs = {pool.submit(probe_tcp, host, p): (p, name) for p, name in ports}
+        for fut in concurrent.futures.as_completed(futs):
+            p, name = futs[fut]
+            probe_results[p] = (name, *fut.result())
+
+    print(f"PS4 Host:      {host}")
+    if ddp.get("ok"):
+        h = ddp.get("headers", {})
+        code = ddp.get("status_code", "")
+        st_text = ddp.get("status_text", "")
+        if code == "200":
+            state = "Online (Ativo)"
+        elif code == "620":
+            state = "Standby (Modo Repouso)"
+        else:
+            state = ddp.get("raw_status") or "Desconhecido"
+        print(f"Nome:          {h.get('host-name', '-')}")
+        print(f"Estado:        {state} [{code} {st_text}]".rstrip())
+        print(f"Firmware:      {format_firmware(h.get('system-version', '-'))}")
+        print(f"Host ID:       {h.get('host-id', '-')}")
+        app_name = h.get("running-app-name")
+        app_id = h.get("running-app-titleid")
+        if app_name or app_id:
+            label = f"{app_name or '-'} ({app_id})" if app_id else (app_name or "-")
+            print(f"App em uso:    {label}")
+        else:
+            print("App em uso:    (nenhum / tela inicial)")
+    else:
+        print(f"DDP (UDP 987): Sem resposta ({ddp.get('error', 'timeout')})")
+
+    print("")
+    print("Portas:")
+    for p, _ in ports:
+        name, is_open, ms = probe_results[p]
+        if is_open:
+            print(f"  [OK]   {p:<5} {name} ({ms:.1f} ms)")
+        else:
+            print(f"  [DOWN] {p:<5} {name}")
+
+    print("")
+    print(f"WebDAV HTTPS:  {DEFAULT_WEBDAV_URL}")
+    return 0
+
+
+def print_ls(ftp: PS4FTP, path: Optional[str] = None, long_fmt: bool = False) -> None:
+    raw_lines = ftp.list_raw(path)
+    if long_fmt:
+        for line in raw_lines:
+            print(line)
+        return
+    entries = []
+    fallback_lines = []
+    for line in raw_lines:
+        parsed = parse_list_line(line)
+        if parsed is None:
+            fallback_lines.append(line)
+            continue
+        if parsed["name"] in (".", ".."):
+            continue
+        entries.append(parsed)
+    entries.sort(key=lambda e: (not e["is_dir"], e["name"].lower()))
+    for e in entries:
+        kind = "DIR " if e["is_dir"] else "FILE"
+        size_s = "-" if e["is_dir"] else human_size(e["size"])
+        suffix = "/" if e["is_dir"] else ""
+        print(f"{e['perms']}  {size_s:>10}  {e['date']:<12}  {e['name']}{suffix}")
+    for line in fallback_lines:
+        print(line)
+
+
+def cmd_apps(ftp: PS4FTP) -> None:
+    entries = [
+        e for e in ftp.list_entries("/user/app")
+        if e["name"] not in (".", "..")
+    ]
+    entries.sort(key=lambda e: e["name"].lower())
+    print(f"Apps em /user/app ({len(entries)}):")
+    for e in entries:
+        suffix = "/" if e["is_dir"] else ""
+        print(f"  {e['name']}{suffix:<2}  ({e['date']})")
+
+
+def cmd_plugins(ftp: PS4FTP) -> None:
+    entries = [
+        e for e in ftp.list_entries("/data/GoldHEN/plugins")
+        if e["name"] not in (".", "..")
+    ]
+    entries.sort(key=lambda e: e["name"].lower())
+    print(f"Plugins em /data/GoldHEN/plugins ({len(entries)}):")
+    for e in entries:
+        size_s = "DIR" if e["is_dir"] else human_size(e["size"])
+        print(f"  {e['name']:<32} {size_s:>10}  ({e['date']})")
+
+
+def cmd_config(ftp: PS4FTP) -> None:
+    data = ftp.retr_bytes("/data/GoldHEN/config.ini")
+    sys.stdout.write(data.decode("utf-8", errors="replace"))
+    if not data.endswith(b"\n"):
+        sys.stdout.write("\n")
+
+
+def cmd_klog(host: str, seconds: Optional[float] = None) -> int:
+    print(
+        f"Conectando ao Klog em {host}:{DEFAULT_KLOG_PORT}"
+        + (f" por {seconds:g}s" if seconds else " (Ctrl-C para sair)")
+        + "...",
+        file=sys.stderr,
+    )
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.settimeout(5.0)
+    try:
+        sock.connect((host, DEFAULT_KLOG_PORT))
+        sock.settimeout(0.5)
+        deadline = time.monotonic() + seconds if seconds is not None else None
+        while True:
+            if deadline is not None and time.monotonic() >= deadline:
+                break
+            try:
+                chunk = sock.recv(4096)
+                if not chunk:
+                    break
+                sys.stdout.buffer.write(chunk)
+                sys.stdout.buffer.flush()
+            except socket.timeout:
+                continue
+    except KeyboardInterrupt:
+        print("\n[klog encerrado]", file=sys.stderr)
+    except OSError as exc:
+        print(f"Erro ao conectar ao Klog: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        sock.close()
+    return 0
+
+
+def cmd_payload(host: str, file_path: str) -> int:
+    if not os.path.isfile(file_path):
+        print(f"Erro: arquivo não encontrado: {file_path}", file=sys.stderr)
+        return 1
+    with open(file_path, "rb") as fh:
+        data = fh.read()
+    if not data:
+        print(f"Erro: arquivo vazio: {file_path}", file=sys.stderr)
+        return 1
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.settimeout(10.0)
+    try:
+        sock.connect((host, DEFAULT_BINLOADER_PORT))
+        sock.sendall(data)
+        print(
+            f"Payload enviado para {host}:{DEFAULT_BINLOADER_PORT} "
+            f"({os.path.basename(file_path)}, {len(data)} bytes)."
+        )
+        return 0
+    except OSError as exc:
+        print(f"Erro ao enviar payload para {host}:{DEFAULT_BINLOADER_PORT}: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        sock.close()
+
+
+def cmd_webdav(open_browser: bool = False, mount_finder: bool = False) -> int:
+    url = DEFAULT_WEBDAV_URL
+    print(f"WebDAV HTTPS (Tailscale): {url}")
+    if sys.platform == "darwin":
+        print("macOS Finder:")
+        print(f"  1. No Finder, pressione Cmd+K (Conectar ao Servidor)")
+        print(f"  2. Cole: {url}")
+        print(f"  3. Conecte como Convidado (Guest) — leitura e escrita habilitadas.")
+        print(f"  Dica: rode `ps4 webdav --mount` para montar no Finder ou `ps4 webdav --open` para abrir.")
+        if mount_finder:
+            subprocess.run(
+                ["osascript", "-e", f'mount volume "{url}"'],
+                check=False,
+            )
+        elif open_browser:
+            subprocess.run(["open", url], check=False)
+    else:
+        print("Linux / CLI:")
+        print(f"  curl -sk -X PROPFIND -H 'Depth: 1' {url}/data/GoldHEN/")
+        print(f"  rclone lsd ps4:/data/GoldHEN")
+    return 0
+
+
+SHELL_HELP = """Comandos disponíveis no ps4 shell:
+  ls [path]               Lista diretório (use -l ou ll para saída completa)
+  ll [path]               Lista diretório no formato longo (FTP LIST)
+  cd [path]               Muda diretório remoto (suporta .., -, ~=/data/GoldHEN)
+  pwd                     Exibe diretório remoto atual
+  cat <path>              Exibe conteúdo do arquivo
+  head <path> [N]         Exibe primeiras N linhas (padrão: 20)
+  tail <path> [N]         Exibe últimas N linhas (padrão: 20)
+  stat <path> | size <p>  Exibe tamanho e metadados do caminho
+  mkdir <path>            Cria diretório
+  rm <path>               Remove arquivo
+  rmdir <path>            Remove diretório vazio
+  mv <src> <dst>          Renomeia ou move arquivo/diretório (alias: rename)
+  get <remote> [local]    Baixa arquivo do PS4
+  put <local> [remote]    Envia arquivo para o PS4
+  apps                    Lista /user/app
+  plugins                 Lista /data/GoldHEN/plugins
+  config                  Exibe /data/GoldHEN/config.ini
+  status                  Consulta DDP + portas + link WebDAV
+  klog [segundos]         Exibe logs do kernel (TCP 3232)
+  payload <arquivo>       Envia payload .bin/.elf para BinLoader (TCP 9090)
+  webdav                  Mostra URL WebDAV Tailscale e instruções
+  help                    Exibe esta ajuda
+  exit | quit             Encerra o shell
+"""
+
+SHELL_COMMANDS = [
+    "ls", "ll", "cd", "pwd", "cat", "head", "tail", "stat", "size",
+    "mkdir", "rm", "rmdir", "mv", "rename", "get", "put",
+    "apps", "plugins", "config", "status", "klog", "payload", "webdav",
+    "help", "exit", "quit",
+]
+
+
+def run_shell(host: str) -> int:
+    ftp = PS4FTP(host)
+    prev_cwd = "/"
+
+    if readline is not None:
+        try:
+            if os.path.exists(HISTORY_PATH):
+                readline.read_history_file(HISTORY_PATH)
+            readline.set_history_length(1000)
+        except OSError:
+            pass
+
+        def _completer(text: str, state: int) -> Optional[str]:
+            buf = readline.get_line_buffer().lstrip()
+            if " " not in buf:
+                matches = [c + " " for c in SHELL_COMMANDS if c.startswith(text)]
+                return matches[state] if state < len(matches) else None
+            return None
+
+        readline.set_completer(_completer)
+        if "libedit" in (readline.__doc__ or ""):
+            readline.parse_and_bind("bind ^I rl_complete")
+        else:
+            readline.parse_and_bind("tab: complete")
+
+    try:
+        ftp.connect()
+        print(f"Conectado ao PS4 em {host}:{DEFAULT_FTP_PORT}. Digite 'help' para comandos.")
+    except Exception as exc:
+        print(f"Aviso: não foi possível conectar ao FTP agora ({exc}). Tentará novamente ao executar comandos.", file=sys.stderr)
+
+    try:
+        while True:
+            try:
+                line = input(f"ps4:{ftp.cwd}$ ")
+            except EOFError:
+                print("")
+                break
+            except KeyboardInterrupt:
+                print("")
+                continue
+
+            line = line.strip()
+            if not line:
+                continue
+
+            try:
+                args = shlex.split(line)
+            except ValueError as exc:
+                print(f"Erro de sintaxe: {exc}", file=sys.stderr)
+                continue
+
+            cmd = args[0]
+            rest = args[1:]
+
+            try:
+                if cmd in ("exit", "quit"):
+                    break
+                elif cmd in ("help", "?"):
+                    print(SHELL_HELP)
+                elif cmd == "pwd":
+                    print(ftp.cwd)
+                elif cmd == "cd":
+                    if not rest:
+                        target = "/"
+                    elif rest[0] == "-":
+                        target = prev_cwd
+                    else:
+                        target = rest[0]
+                    old = ftp.cwd
+                    new = ftp.chdir(target)
+                    prev_cwd = old
+                    if rest and rest[0] == "-":
+                        print(new)
+                elif cmd in ("ls", "ll"):
+                    long_fmt = cmd == "ll"
+                    path_arg: Optional[str] = None
+                    for a in rest:
+                        if a in ("-l", "-la", "-al"):
+                            long_fmt = True
+                        else:
+                            path_arg = a
+                    print_ls(ftp, path_arg, long_fmt=long_fmt)
+                elif cmd == "cat":
+                    if not rest:
+                        print("Uso: cat <path>", file=sys.stderr)
+                    else:
+                        ftp.retr_stream(rest[0], lambda c: sys.stdout.buffer.write(c))
+                        sys.stdout.buffer.flush()
+                elif cmd in ("head", "tail"):
+                    n = 20
+                    path_arg = None
+                    i = 0
+                    while i < len(rest):
+                        if rest[i] == "-n" and i + 1 < len(rest):
+                            n = int(rest[i + 1])
+                            i += 2
+                        elif rest[i].startswith("-n") and rest[i][2:].isdigit():
+                            n = int(rest[i][2:])
+                            i += 1
+                        elif path_arg is None:
+                            path_arg = rest[i]
+                            i += 1
+                        elif rest[i].isdigit():
+                            n = int(rest[i])
+                            i += 1
+                        else:
+                            i += 1
+                    if not path_arg:
+                        print(f"Uso: {cmd} <path> [N]", file=sys.stderr)
+                    else:
+                        text = ftp.retr_bytes(path_arg).decode("utf-8", errors="replace")
+                        lines = text.splitlines()
+                        selected = lines[:n] if cmd == "head" else lines[-n:]
+                        for l in selected:
+                            print(l)
+                elif cmd in ("stat", "size"):
+                    if not rest:
+                        print(f"Uso: {cmd} <path>", file=sys.stderr)
+                    else:
+                        info = ftp.stat(rest[0])
+                        if info is None:
+                            print(f"Não encontrado: {rest[0]}", file=sys.stderr)
+                        elif cmd == "size":
+                            print(f"{info['size']} bytes ({human_size(info['size'])})")
+                        else:
+                            print(f"Caminho:   {info['path']}")
+                            print(f"Tipo:      {'diretório' if info['is_dir'] else 'arquivo'}")
+                            print(f"Permissões:{info['perms']}")
+                            print(f"Tamanho:   {info['size']} bytes ({human_size(info['size'])})")
+                            print(f"Data:      {info['date']}")
+                elif cmd == "mkdir":
+                    if not rest:
+                        print("Uso: mkdir <path>", file=sys.stderr)
+                    else:
+                        created = ftp.mkdir(rest[0])
+                        print(f"Diretório criado: {created}")
+                elif cmd == "rm":
+                    if not rest:
+                        print("Uso: rm <path>", file=sys.stderr)
+                    else:
+                        removed = ftp.rm(rest[0])
+                        print(f"Arquivo removido: {removed}")
+                elif cmd == "rmdir":
+                    if not rest:
+                        print("Uso: rmdir <path>", file=sys.stderr)
+                    else:
+                        removed = ftp.rmdir(rest[0])
+                        print(f"Diretório removido: {removed}")
+                elif cmd in ("mv", "rename"):
+                    if len(rest) < 2:
+                        print(f"Uso: {cmd} <src> <dst>", file=sys.stderr)
+                    else:
+                        s, d = ftp.mv(rest[0], rest[1])
+                        print(f"Renomeado: {s} -> {d}")
+                elif cmd == "get":
+                    if not rest:
+                        print("Uso: get <remote> [local]", file=sys.stderr)
+                    else:
+                        local_arg = rest[1] if len(rest) > 1 else None
+                        local_out, total = ftp.get_file(rest[0], local_arg)
+                        print(f"Baixado: {local_out} ({human_size(total)})")
+                elif cmd == "put":
+                    if not rest:
+                        print("Uso: put <local> [remote]", file=sys.stderr)
+                    else:
+                        remote_arg = rest[1] if len(rest) > 1 else None
+                        remote_out, total = ftp.put_file(rest[0], remote_arg)
+                        print(f"Enviado: {remote_out} ({human_size(total)})")
+                elif cmd == "apps":
+                    cmd_apps(ftp)
+                elif cmd == "plugins":
+                    cmd_plugins(ftp)
+                elif cmd == "config":
+                    cmd_config(ftp)
+                elif cmd == "status":
+                    cmd_status(host)
+                elif cmd == "klog":
+                    secs = float(rest[0]) if rest else None
+                    cmd_klog(host, secs)
+                elif cmd == "payload":
+                    if not rest:
+                        print("Uso: payload <arquivo.bin|.elf>", file=sys.stderr)
+                    else:
+                        cmd_payload(host, rest[0])
+                elif cmd == "webdav":
+                    cmd_webdav()
+                else:
+                    print(f"Comando desconhecido: {cmd} (digite 'help')", file=sys.stderr)
+            except Exception as exc:
+                print(f"Erro: {exc}", file=sys.stderr)
+    finally:
+        ftp.close()
+        if readline is not None:
+            try:
+                readline.write_history_file(HISTORY_PATH)
+            except OSError:
+                pass
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="ps4",
+        description="CLI unificado para o PS4-Diego (GoldHEN FTP, BinLoader, Klog, DDP, WebDAV).",
+    )
+    parser.add_argument(
+        "--host",
+        default=DEFAULT_HOST,
+        help=f"IP/host do PS4 (padrão: $PS4_HOST ou {DEFAULT_HOST})",
+    )
+    sub = parser.add_subparsers(dest="command")
+
+    sub.add_parser("status", help="Consulta DDP (UDP 987), portas GoldHEN e link WebDAV")
+    sub.add_parser("shell", help="Abre shell interativo completo sobre o PS4")
+
+    p_ls = sub.add_parser("ls", help="Lista diretório remoto")
+    p_ls.add_argument("-l", "--long", action="store_true", help="Formato longo (FTP LIST)")
+    p_ls.add_argument("path", nargs="?", default="/", help="Caminho remoto (padrão: /)")
+
+    p_ll = sub.add_parser("ll", help="Lista diretório remoto no formato longo")
+    p_ll.add_argument("path", nargs="?", default="/", help="Caminho remoto (padrão: /)")
+
+    p_cat = sub.add_parser("cat", help="Exibe arquivo remoto")
+    p_cat.add_argument("path", help="Caminho remoto do arquivo")
+
+    p_head = sub.add_parser("head", help="Exibe primeiras linhas de um arquivo remoto")
+    p_head.add_argument("path", help="Caminho remoto do arquivo")
+    p_head.add_argument("-n", "--lines", type=int, default=20, help="Número de linhas")
+
+    p_tail = sub.add_parser("tail", help="Exibe últimas linhas de um arquivo remoto")
+    p_tail.add_argument("path", help="Caminho remoto do arquivo")
+    p_tail.add_argument("-n", "--lines", type=int, default=20, help="Número de linhas")
+
+    p_stat = sub.add_parser("stat", help="Exibe metadados/tamanho de caminho remoto")
+    p_stat.add_argument("path", help="Caminho remoto")
+
+    p_size = sub.add_parser("size", help="Exibe tamanho de arquivo remoto")
+    p_size.add_argument("path", help="Caminho remoto")
+
+    p_get = sub.add_parser("get", help="Baixa arquivo do PS4")
+    p_get.add_argument("remote", help="Caminho remoto")
+    p_get.add_argument("local", nargs="?", default=None, help="Destino local")
+
+    p_put = sub.add_parser("put", help="Envia arquivo local para o PS4")
+    p_put.add_argument("local", help="Arquivo local")
+    p_put.add_argument("remote", help="Caminho remoto de destino")
+
+    p_rm = sub.add_parser("rm", help="Remove arquivo remoto")
+    p_rm.add_argument("path", help="Caminho remoto")
+
+    p_rmdir = sub.add_parser("rmdir", help="Remove diretório remoto vazio")
+    p_rmdir.add_argument("path", help="Caminho remoto")
+
+    p_mkdir = sub.add_parser("mkdir", help="Cria diretório remoto")
+    p_mkdir.add_argument("path", help="Caminho remoto")
+
+    p_mv = sub.add_parser("mv", help="Move/renomeia caminho remoto")
+    p_mv.add_argument("src", help="Origem remota")
+    p_mv.add_argument("dst", help="Destino remoto")
+
+    sub.add_parser("apps", help="Lista aplicativos em /user/app")
+    sub.add_parser("plugins", help="Lista plugins em /data/GoldHEN/plugins")
+    sub.add_parser("config", help="Exibe /data/GoldHEN/config.ini")
+
+    p_klog = sub.add_parser("klog", help="Acompanha Klog do GoldHEN (TCP 3232)")
+    p_klog.add_argument("seconds", nargs="?", type=float, default=None, help="Duração em segundos")
+
+    p_payload = sub.add_parser("payload", help="Envia payload .bin/.elf para BinLoader (TCP 9090)")
+    p_payload.add_argument("file", help="Arquivo .bin ou .elf local")
+
+    p_webdav = sub.add_parser("webdav", help="Exibe URL WebDAV HTTPS Tailscale e instruções")
+    p_webdav.add_argument("--open", action="store_true", help="Abre URL no macOS")
+    p_webdav.add_argument("--mount", action="store_true", help="Monta WebDAV no Finder (macOS)")
+
+    return parser
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    host = args.host
+
+    if not args.command:
+        parser.print_help()
+        return 0
+
+    if args.command == "status":
+        return cmd_status(host)
+    if args.command == "shell":
+        return run_shell(host)
+    if args.command == "klog":
+        return cmd_klog(host, args.seconds)
+    if args.command == "payload":
+        return cmd_payload(host, args.file)
+    if args.command == "webdav":
+        return cmd_webdav(open_browser=args.open, mount_finder=args.mount)
+
+    ftp = PS4FTP(host)
+    try:
+        if args.command == "ls":
+            print_ls(ftp, args.path, long_fmt=args.long)
+        elif args.command == "ll":
+            print_ls(ftp, args.path, long_fmt=True)
+        elif args.command == "cat":
+            ftp.retr_stream(args.path, lambda c: sys.stdout.buffer.write(c))
+            sys.stdout.buffer.flush()
+        elif args.command == "head":
+            lines = ftp.retr_bytes(args.path).decode("utf-8", errors="replace").splitlines()
+            for l in lines[: args.lines]:
+                print(l)
+        elif args.command == "tail":
+            lines = ftp.retr_bytes(args.path).decode("utf-8", errors="replace").splitlines()
+            for l in lines[-args.lines :]:
+                print(l)
+        elif args.command in ("stat", "size"):
+            info = ftp.stat(args.path)
+            if info is None:
+                print(f"Não encontrado: {args.path}", file=sys.stderr)
+                return 1
+            if args.command == "size":
+                print(f"{info['size']} bytes ({human_size(info['size'])})")
+            else:
+                print(f"Caminho:   {info['path']}")
+                print(f"Tipo:      {'diretório' if info['is_dir'] else 'arquivo'}")
+                print(f"Permissões:{info['perms']}")
+                print(f"Tamanho:   {info['size']} bytes ({human_size(info['size'])})")
+                print(f"Data:      {info['date']}")
+        elif args.command == "get":
+            local_out, total = ftp.get_file(args.remote, args.local)
+            print(f"Baixado: {local_out} ({human_size(total)})")
+        elif args.command == "put":
+            remote_out, total = ftp.put_file(args.local, args.remote)
+            print(f"Enviado: {remote_out} ({human_size(total)})")
+        elif args.command == "rm":
+            removed = ftp.rm(args.path)
+            print(f"Arquivo removido: {removed}")
+        elif args.command == "rmdir":
+            removed = ftp.rmdir(args.path)
+            print(f"Diretório removido: {removed}")
+        elif args.command == "mkdir":
+            created = ftp.mkdir(args.path)
+            print(f"Diretório criado: {created}")
+        elif args.command == "mv":
+            s, d = ftp.mv(args.src, args.dst)
+            print(f"Renomeado: {s} -> {d}")
+        elif args.command == "apps":
+            cmd_apps(ftp)
+        elif args.command == "plugins":
+            cmd_plugins(ftp)
+        elif args.command == "config":
+            cmd_config(ftp)
+        return 0
+    except Exception as exc:
+        print(f"Erro: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        ftp.close()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
