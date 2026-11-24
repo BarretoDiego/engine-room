@@ -1,0 +1,16 @@
+[
+  {
+    "file": "dashboard-inventario.png",
+    "feature": "Inventário de serviços",
+    "platform": "Web",
+    "alt": "Dashboard Homelab com contadores, atalhos e cartões de serviços rotulados por estado e escopo.",
+    "caption": "O Dashboard Web exibe quatro serviços sintéticos no inventário local de demonstração."
+  },
+  {
+    "file": "dashboard-busca-servico.png",
+    "feature": "Busca de serviços",
+    "platform": "Web",
+    "alt": "Campo de busca com grafana e apenas o cartão Grafana no inventário de monitoramento.",
+    "caption": "A consulta grafana filtra o inventário de demonstração para um único serviço."
+  }
+]
