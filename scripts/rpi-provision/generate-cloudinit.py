@@ -8,8 +8,9 @@ Reads secrets at runtime from local files (never hardcoded in the repository):
 """
 import argparse
 import base64
+import gzip
 import os
-import sys
+from pathlib import Path
 
 def b64file(path):
     with open(path, "rb") as f:
@@ -17,6 +18,17 @@ def b64file(path):
 
 def b64text(text):
     return base64.b64encode(text.encode("utf-8")).decode("ascii")
+
+def encode_agent_binary(path):
+    binary = path.read_bytes()
+    # ELF machine 40 is ARM and 183 is AArch64. Raspberry Pi images use
+    # little-endian executables, with class 1 for ARM and 2 for AArch64.
+    elf_class = {(40, 1), (183, 2)}
+    if (len(binary) < 64 or binary[:4] != b"\x7fELF" or binary[5] != 1
+            or int.from_bytes(binary[16:18], "little") not in (2, 3)
+            or (int.from_bytes(binary[18:20], "little"), binary[4]) not in elf_class):
+        raise ValueError("expected a Linux ARM or AArch64 ELF executable")
+    return base64.b64encode(gzip.compress(binary, mtime=0)).decode("ascii")
 
 def main():
     ap = argparse.ArgumentParser()
@@ -26,7 +38,8 @@ def main():
     ap.add_argument("--user", default="diego-barreto")
     ap.add_argument("--ssh-pubkey", default=os.path.expanduser("~/.ssh/id_ed25519.pub"))
     ap.add_argument("--token-file", default=os.path.expanduser("~/.config/homelab-agent/token"))
-    ap.add_argument("--agent-server", default="~/Developer/personal/homelab/apps/homelab-agent/server.py")
+    ap.add_argument("--agent-binary", type=Path, required=True,
+                    help="Prebuilt homelab-agentd Linux ELF matching the Raspberry Pi OS image (ARM or AArch64)")
     ap.add_argument("--host-script", default="~/Library/Application Support/Home Lab RDP/HomeLabApp/host/homelab-host.py")
     ap.add_argument("--tailscale-key-file", default="")
     ap.add_argument("--wifi-ssids", default="GET,POST,DELETE,PUT")
@@ -37,11 +50,14 @@ def main():
     args = ap.parse_args()
     if not args.wifi_password:
         ap.error("--wifi-password or HOMELAB_WIFI_PASSWORD is required")
+    try:
+        agent_b64 = encode_agent_binary(args.agent_binary)
+    except (OSError, ValueError) as error:
+        ap.error(f"--agent-binary: {error}")
 
     os.makedirs(args.out_dir, mode=0o700, exist_ok=True)
     ssh_pub = open(args.ssh_pubkey, "r", encoding="utf-8").read().strip()
     token_b64 = b64file(args.token_file)
-    server_b64 = b64file(args.agent_server)
     host_b64 = b64file(args.host_script)
 
     ts_key = ""
@@ -82,7 +98,7 @@ Group={args.user}
 Environment=HOME=/home/{args.user}
 Environment=USER={args.user}
 Environment=HOMELAB_AGENT_PORT=7420
-ExecStart=/usr/bin/python3 /home/{args.user}/.local/share/homelab-agent/server.py
+ExecStart=/home/{args.user}/.local/share/homelab-agent/homelab-agentd
 Restart=always
 RestartSec=3
 
@@ -124,7 +140,7 @@ HOME_DIR="/home/$USER_NAME"
 chown -R "$USER_NAME:$USER_NAME" "$HOME_DIR/.local" "$HOME_DIR/.config"
 chmod 700 "$HOME_DIR/.config/homelab-agent"
 chmod 600 "$HOME_DIR/.config/homelab-agent/token"
-chmod +x "$HOME_DIR/.local/share/homelab-agent/server.py" "$HOME_DIR/.local/share/homelab-agent/homelab-host.py"
+chmod +x "$HOME_DIR/.local/share/homelab-agent/homelab-agentd" "$HOME_DIR/.local/share/homelab-agent/homelab-host.py"
 
 # Enable IP forwarding for Tailscale Subnet Router + Exit Node
 sysctl --system || true
@@ -226,10 +242,10 @@ echo "=== DiegoRPi Bootstrap finished at $(date) ==="
             "content": '{"log-driver":"json-file","log-opts":{"max-size":"10m","max-file":"3"}}\n',
         },
         {
-            "path": f"/home/{args.user}/.local/share/homelab-agent/server.py",
+            "path": f"/home/{args.user}/.local/share/homelab-agent/homelab-agentd",
             "permissions": "0755",
-            "encoding": "b64",
-            "content": server_b64,
+            "encoding": "gz+b64",
+            "content": agent_b64,
         },
         {
             "path": f"/home/{args.user}/.local/share/homelab-agent/homelab-host.py",
@@ -298,8 +314,8 @@ echo "=== DiegoRPi Bootstrap finished at $(date) ==="
     for wf in write_files:
         lines.append(f'  - path: {wf["path"]}')
         lines.append(f'    permissions: "{wf["permissions"]}"')
-        if wf.get("encoding") == "b64":
-            lines.append("    encoding: b64")
+        if wf.get("encoding"):
+            lines.append(f'    encoding: {wf["encoding"]}')
             lines.append(f'    content: {wf["content"]}')
         else:
             lines.append("    content: |")
