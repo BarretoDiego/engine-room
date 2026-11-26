@@ -23,10 +23,10 @@ import {
   TvStatusResponse,
 } from '../types/homelab';
 
-export const RPI_FALLBACK_URLS = [
-  'http://100.64.0.30:7420',
-  'http://192.168.1.123:7420',
-];
+const RPI_FALLBACK_URLS = (process.env.EXPO_PUBLIC_RPI_FALLBACK_URLS || '')
+  .split(',')
+  .map((url: string) => url.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
 
 let preferredRpiUrl: string | null = null;
 
@@ -53,6 +53,9 @@ export async function fetchJsonWithTimeout<T>(
   init: RequestInit,
   timeoutMs: number
 ): Promise<{ data: T; latencyMs: number }> {
+  if (!/^https?:\/\//i.test(url)) {
+    throw new Error('Configure o endereço do agente em Ajustes.');
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   // Optional caller signal (e.g. screen unmount) cancels the request too.
@@ -330,7 +333,7 @@ export async function runAgentShell(
 }
 
 /**
- * Always sends a command to the Raspberry Pi (`diego-rpi`), regardless of the currently
+ * Always sends a command to the Raspberry Pi, regardless of the currently
  * selected node in the UI, with automatic URL fallback (MagicDNS → Tailscale IP → LAN IP).
  */
 export async function callRpiCommand<T>(

@@ -105,7 +105,7 @@ export function SettingsModal({
       rpiOk: rpi.status === 'fulfilled' && rpi.value.ok,
       rpi:
         rpi.status === 'fulfilled'
-          ? `${rpi.value.hostname || 'DiegoRPi'} · ${rpi.value.latencyMs}ms${rpi.value.viaProxy ? ' (via Mac proxy)' : ' (direto)'}`
+          ? `${rpi.value.hostname || 'Raspberry Pi'} · ${rpi.value.latencyMs}ms${rpi.value.viaProxy ? ' (via Mac proxy)' : ' (direto)'}`
           : rpi.reason instanceof Error
             ? rpi.reason.message
             : 'Falhou',
@@ -153,7 +153,7 @@ export function SettingsModal({
                 onChangeText={setHomelabUrl}
                 autoCapitalize="none"
                 autoCorrect={false}
-                placeholder="http://100.64.0.20:7420"
+                placeholder="http://homelab.example.invalid:7420"
                 placeholderTextColor={GLASS.textMuted}
                 style={styles.input}
               />
@@ -166,20 +166,20 @@ export function SettingsModal({
                 onChangeText={setMacUrl}
                 autoCapitalize="none"
                 autoCorrect={false}
-                placeholder="http://100.64.0.10:7420"
+                placeholder="http://mac.example.invalid:7420"
                 placeholderTextColor={GLASS.textMuted}
                 style={styles.input}
               />
             </View>
 
             <View style={styles.field}>
-              <Text style={styles.label}>Raspberry Pi (DiegoRPi · Tailscale URL)</Text>
+              <Text style={styles.label}>Raspberry Pi (Tailscale URL)</Text>
               <TextInput
                 value={rpiUrl}
                 onChangeText={setRpiUrl}
                 autoCapitalize="none"
                 autoCorrect={false}
-                placeholder="http://diego-rpi.sua-tailnet.ts.net:7420"
+                placeholder="http://rpi.example.invalid:7420"
                 placeholderTextColor={GLASS.textMuted}
                 style={styles.input}
               />

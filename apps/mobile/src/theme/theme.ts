@@ -133,7 +133,7 @@ export const ENTERTAINMENT_DEFAULTS = {
   ps4: {
     ip: '192.168.1.92',
     mac: 'DC:A2:66:DA:A2:59',
-    webdavUrl: 'https://homelab.sua-tailnet.ts.net:8465',
+    webdavUrl: (process.env.EXPO_PUBLIC_PS4_WEBDAV_URL || '').trim(),
   },
   tv: {
     deviceId: 'tv' as const,

@@ -337,28 +337,30 @@ export function Ps4Screen({
         {/* Quick Actions */}
         <SectionTitle title="Ações Rápidas" accent={PS4_ACCENT} />
         <GlassCard style={{ gap: 10 }}>
-          <View style={styles.webdavRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.actionCardTitle}>WebDAV Tailscale</Text>
-              <Text style={styles.monoSub} numberOfLines={1}>
-                {webdavUrl}
-              </Text>
+          {webdavUrl ? (
+            <View style={styles.webdavRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.actionCardTitle}>WebDAV Tailscale</Text>
+                <Text style={styles.monoSub} numberOfLines={1}>
+                  {webdavUrl}
+                </Text>
+              </View>
+              <ActionButton
+                label="Abrir"
+                icon="open-outline"
+                color={PS4_ACCENT}
+                compact
+                onPress={openWebDav}
+              />
+              <ActionButton
+                label="Copiar"
+                icon="copy-outline"
+                color={GLASS.info}
+                compact
+                onPress={() => copyText('WebDAV URL', webdavUrl)}
+              />
             </View>
-            <ActionButton
-              label="Abrir"
-              icon="open-outline"
-              color={PS4_ACCENT}
-              compact
-              onPress={openWebDav}
-            />
-            <ActionButton
-              label="Copiar"
-              icon="copy-outline"
-              color={GLASS.info}
-              compact
-              onPress={() => copyText('WebDAV URL', webdavUrl)}
-            />
-          </View>
+          ) : null}
 
           <View style={styles.actionBtnRow}>
             <View style={{ flex: 1 }}>

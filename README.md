@@ -1,5 +1,18 @@
 # Homelab
 
+## Engine Room para Android
+
+Configure os agentes em **Ajustes**. O app mantém os endereços e o token salvos no SecureStore quando é atualizado.
+
+Em builds pessoais, `apps/mobile/.env.local` pode definir `EXPO_PUBLIC_HOMELAB_URL`, `EXPO_PUBLIC_MAC_URL` e `EXPO_PUBLIC_RPI_URL`. Para configurar rotas alternativas para o Raspberry Pi, use `EXPO_PUBLIC_RPI_FALLBACK_URLS` com as URLs em ordem, separadas por vírgula. O WebDAV do PS4 usa o endereço fornecido pelo agente e aceita `EXPO_PUBLIC_PS4_WEBDAV_URL` como alternativa.
+
+Faça exports públicos sem carregar o ambiente privado nem incorporar variáveis `EXPO_PUBLIC_*`.
+
+```sh
+cd apps/mobile
+EXPO_NO_DOTENV=1 EXPO_NO_CLIENT_ENV_VARS=1 npx expo export --platform android
+```
+
 ## Dashboard Web
 
 ### Inventário de serviços

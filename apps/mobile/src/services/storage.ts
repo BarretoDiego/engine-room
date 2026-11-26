@@ -7,9 +7,9 @@ const KEY_TERM_HISTORY = 'homelab_term_history_v1';
 
 export function getDefaultSettings(): AgentSettings {
   return {
-    homelabUrl: (process.env.EXPO_PUBLIC_HOMELAB_URL || 'http://100.64.0.20:7420').replace(/\/+$/, ''),
-    macUrl: (process.env.EXPO_PUBLIC_MAC_URL || 'http://100.64.0.10:7420').replace(/\/+$/, ''),
-    rpiUrl: (process.env.EXPO_PUBLIC_RPI_URL || 'http://diego-rpi.sua-tailnet.ts.net:7420').replace(/\/+$/, ''),
+    homelabUrl: (process.env.EXPO_PUBLIC_HOMELAB_URL || '').trim().replace(/\/+$/, ''),
+    macUrl: (process.env.EXPO_PUBLIC_MAC_URL || '').trim().replace(/\/+$/, ''),
+    rpiUrl: (process.env.EXPO_PUBLIC_RPI_URL || '').trim().replace(/\/+$/, ''),
     token: process.env.EXPO_PUBLIC_HOMELAB_TOKEN || '',
   };
 }
