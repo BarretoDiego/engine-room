@@ -31,8 +31,8 @@ VS Code rodando no servidor via code-server.
 ### 3. Configurar Policies
 
 1. Crie uma policy com as regras:
-   - Email: `voce@diegobarreto.dev` (acesso completo)
-   - OU adicione domínios permitidos (ex: `*@diegobarreto.dev`)
+   - Email: `you@example.com` (acesso completo)
+   - OU adicione domínios permitidos (ex: `*@example.com`)
 2. Configure as ações:
    - Allow para usuários permitidos
    - Block para outros

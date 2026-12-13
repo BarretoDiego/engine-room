@@ -125,8 +125,8 @@ pub async fn run_local_command(cfg: &Config, command: &str, params: &Value, time
 /// SSH destinations tried in order for each proxy target.
 pub fn proxy_destinations(target: &str) -> Option<&'static [&'static str]> {
     Some(match target {
-        "homelab" => &["homelab", "homelab"],
-        "homelab" => &["homelab", "homelab"],
+        "homelab" => &["homelab", "homelab-mesh"],
+        "homelab-mesh" => &["homelab-mesh", "homelab"],
         "rpi" | "rpi-ts" | "diego-rpi" => &["rpi-ts", "rpi"],
         _ => return None,
     })
