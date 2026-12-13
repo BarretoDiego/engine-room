@@ -12,5 +12,33 @@
     "platform": "Web",
     "alt": "Campo de busca com grafana e apenas o cartão Grafana no inventário de monitoramento.",
     "caption": "A consulta grafana filtra o inventário de demonstração para um único serviço."
+  },
+  {
+    "file": "celular-visao-geral.png",
+    "feature": "Saúde do nó no celular",
+    "platform": "Celular (Expo Web)",
+    "alt": "Visão geral do app móvel com anel de 100% de saúde, cartões de CPU, memória, GPU e rede com gráficos, ações rápidas e armazenamento por volume",
+    "caption": "A tela inicial resume a saúde do servidor, mostra CPU, memória, GPU e rede em tempo real e dá atalhos para limpar cache ou reiniciar serviços."
+  },
+  {
+    "file": "celular-docker.png",
+    "feature": "Containers Docker no celular",
+    "platform": "Celular (Expo Web)",
+    "alt": "Aba Docker com lista de containers em execução, imagem, tempo ativo, estado de saúde e rede de cada um",
+    "caption": "A aba Docker lista os containers com imagem, tempo ativo e saúde, com filtro por nome para achar o serviço rapidamente."
+  },
+  {
+    "file": "celular-rede-dispositivos.png",
+    "feature": "Dispositivos da rede local",
+    "platform": "Celular (Expo Web)",
+    "alt": "Aba Dispositivos com resumo da rede local, botão de escanear LAN e cartões de cada máquina com ações de acordar, ping e energia",
+    "caption": "Em Rede, o inventário da LAN mostra quem está online e permite acordar, pingar ou reiniciar cada máquina."
+  },
+  {
+    "file": "celular-memoria.png",
+    "feature": "Memória e swap no celular",
+    "platform": "Celular (Expo Web)",
+    "alt": "Aba Memória com composição de RAM em anel e barra, ações de limpeza, uso de swap e RAM por container",
+    "caption": "Na aba Hardware, o usuário vê a composição da RAM, esvazia cache ou swap e descobre qual container mais consome memória."
   }
 ]
